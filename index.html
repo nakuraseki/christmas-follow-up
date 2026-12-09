@@ -336,7 +336,21 @@
   $('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));a.download='noel-sauvegarde.json';a.click()};
   const openCfg=()=>{$('#c_repo').value=cfg.repo||'';$('#c_tok').value=cfg.token||'';$('#cfgd').showModal()};
   $('#cfg0').onclick=$('#cfg1').onclick=openCfg;$('#c_x').onclick=()=>$('#cfgd').close();
-  $('#c_ok').onclick=()=>{cfg={repo:$('#c_repo').value.trim(),token:$('#c_tok').value.trim()};localStorage.noelcfg=JSON.stringify(cfg);sha=null;$('#cfgd').close();if(!$('#app').hidden)save()};
+  $('#c_ok').onclick=async()=>{
+    cfg={repo:$('#c_repo').value.trim(),token:$('#c_tok').value.trim()};localStorage.noelcfg=JSON.stringify(cfg);sha=null;$('#cfgd').close();
+    if($('#app').hidden||!gh())return;
+    status('Vérification du dépôt…');
+    try{
+      const t=await rGet();
+      if(!t){dirty=Math.max(dirty,1);status('⚠️ Aucun fichier sur le dépôt : un premier enregistrement est à faire')}
+      else{
+        let r;try{r=await dec(t)}catch(e){status('⚠️ Le fichier du dépôt est illisible avec ce mot de passe');return}
+        if(JSON.stringify(r)!==JSON.stringify(S)){dirty=Math.max(dirty,1);status('⚠️ Le dépôt contient d’autres données : Enregistrer les remplacera')}
+        else status('☁️ Synchronisé');
+      }
+      localStorage.noeldirty=dirty;bar();
+    }catch(e){status('⚠️ '+e.message)}
+  };
   Object.entries({name:'Nom du cadeau',price:'Prix',store:'Magasin ou site',url:'Lien du produit',track:'N° de suivi',notes:'Notes'}).forEach(([k,v])=>$('#f_'+k).placeholder=v);
   $('#sv').onclick=commit;
   addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();commit()}});
