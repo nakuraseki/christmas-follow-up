@@ -9,6 +9,7 @@
 <style>
 :root{--bg:#0e2519;--bg2:#143523;--card:#1a402b;--red:#c8372d;--gold:#e3b94c;--txt:#f6efe0;--mut:#a9bfae;--line:#2b5a3f}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#1d4a31,var(--bg));color:var(--txt);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
 h1,h2{font-family:Fraunces,Georgia,serif;margin:0}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -57,7 +58,9 @@ dialog input,dialog select,dialog textarea{width:100%;background:#0b1d13;border:
 .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
 #lock{position:fixed;inset:0;z-index:10;background:var(--bg);display:grid;place-items:center;padding:16px}
 #lock .box{width:min(380px,100%);text-align:center}
-#lock input{width:100%;margin:12px 0;background:#0b1d13;border:1px solid var(--line);border-radius:10px;padding:10px}
+#lock input{width:100%;margin:12px 0 4px;background:#0b1d13;color:#f6efe0;-webkit-text-fill-color:#f6efe0;caret-color:#e3b94c;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;position:relative;z-index:1;-webkit-user-select:text;user-select:text}
+#lock input:focus{border-color:var(--gold);outline:none}
+#lock input:-webkit-autofill{-webkit-text-fill-color:#f6efe0;box-shadow:0 0 0 40px #0b1d13 inset}
 #err{color:#ff8a80;min-height:1.4em}
 .help{font-size:.82rem;color:var(--mut)}
 .link{background:none;border:0;color:var(--gold);text-decoration:underline;font-size:.9rem}
@@ -72,6 +75,7 @@ dialog input,dialog select,dialog textarea{width:100%;background:#0b1d13;border:
     <h2>🎄 Suivi de Noël</h2>
     <p class="help">Mot de passe qui déchiffre tes données. Premier lancement : celui que tu choisis ici les protégera.</p>
     <input id="pw" type="password" placeholder="Mot de passe" autocomplete="current-password">
+    <div style="text-align:right"><button class="link" id="eye" type="button">👁 Afficher</button></div>
     <div id="err"></div>
     <button class="btn" id="go">Ouvrir</button>
     <p><button class="link" id="cfg0">⚙️ Synchro GitHub</button></p>
@@ -178,7 +182,10 @@ function save(){
 
 /* déverrouillage */
 async function unlock(){
-  pw=$('#pw').value;if(!pw)return;$('#err').textContent='Déchiffrement…';
+  pw=$('#pw').value;
+  if(!pw){$('#err').textContent='Entre ton mot de passe.';return}
+  if(!window.crypto||!crypto.subtle){$('#err').textContent='Chiffrement indisponible : ouvre le site en https (GitHub Pages).';return}
+  $('#err').textContent='Déchiffrement…';
   let t=null;
   try{t=await rGet()}catch(e){$('#err').textContent='Lecture GitHub impossible : '+e.message;return}
   if(!t)t=localStorage.noelblob;
@@ -186,7 +193,8 @@ async function unlock(){
   $('#err').textContent='';$('#lock').hidden=true;$('#app').hidden=false;$('#pw').value='';
   status(cfg.token?'☁️ Synchronisé':'💾 Local');render();
 }
-$('#go').onclick=unlock;$('#pw').onkeydown=e=>e.key==='Enter'&&unlock();
+$('#eye').onclick=()=>{const p=$('#pw'),s=p.type==='password';p.type=s?'text':'password';$('#eye').textContent=s?'🙈 Masquer':'👁 Afficher'};
+$('#go').onclick=unlock;$('#pw').onkeydown=e=>{if(e.key==='Enter')unlock()};
 $('#lk').onclick=()=>{S={budget:500,items:[]};pw='';$('#app').hidden=true;$('#lock').hidden=false;$('#pw').focus()};
 
 /* rendu */
