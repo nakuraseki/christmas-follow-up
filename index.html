@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Suivi de Noël 🎄</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e2519;--bg2:#143523;--card:#1a402b;--red:#c8372d;--gold:#e3b94c;--txt:#f6efe0;--mut:#a9bfae;--line:#2b5a3f}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#1d4a31,var(--bg));color:var(--txt);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+h1,h2{font-family:Fraunces,Georgia,serif;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.snow{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.snow i{position:absolute;top:-20px;color:#fff;opacity:.7;animation:fall linear infinite}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.snow{display:none}}
+main{position:relative;z-index:1;max-width:900px;margin:0 auto;padding:20px 16px 80px}
+.hero{text-align:center;padding:18px 0 8px}
+.hero h1{font-size:clamp(2rem,6vw,3rem);color:var(--gold);font-weight:800}
+.count{font-family:Fraunces,serif;font-size:1.25rem;color:var(--txt)}
+.count b{color:var(--gold);font-size:2.2rem}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:18px 0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.box small{color:var(--mut);display:block}
+.big{font-family:Fraunces,serif;font-size:1.6rem;font-weight:600}
+.bar{height:10px;background:#0b1d13;border-radius:9px;overflow:hidden;margin-top:8px}
+.bar>div{height:100%;background:linear-gradient(90deg,var(--red),var(--gold));width:0;transition:width .5s}
+.bud{width:90px;background:#0b1d13;border:1px solid var(--line);border-radius:8px;padding:2px 6px;text-align:right}
+.people{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.chip{background:#0b1d13;border:1px solid var(--line);border-radius:20px;padding:2px 10px;font-size:.85rem;color:var(--mut)}
+.alert{background:#4a1612;border:1px solid var(--red);border-radius:12px;padding:10px 14px;margin-bottom:12px;display:none}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.tools input,.tools select{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;flex:1;min-width:130px}
+.btn{background:var(--red);border:0;border-radius:10px;padding:9px 16px;font-weight:600}
+.btn.alt{background:transparent;border:1px solid var(--gold);color:var(--gold)}
+.btn:hover{filter:brightness(1.1)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.item{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:12px;padding:12px 14px;margin-bottom:10px;display:grid;gap:6px}
+.item.late{border-left-color:var(--red)}
+.item.done{opacity:.75;border-left-color:#4fae78}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.name{font-weight:700;font-size:1.05rem}
+.meta{color:var(--mut);font-size:.9rem}
+.meta a{color:var(--gold)}
+.price{font-family:Fraunces,serif;color:var(--gold);font-weight:600}
+.item select{background:#0b1d13;border:1px solid var(--line);border-radius:8px;padding:4px 6px}
+.ic{background:none;border:0;font-size:1.1rem}
+.empty{text-align:center;color:var(--mut);padding:40px 0}
+dialog{background:var(--bg2);color:var(--txt);border:1px solid var(--gold);border-radius:16px;padding:18px;width:min(520px,94vw)}
+dialog::backdrop{background:#000a}
+label{display:block;font-size:.85rem;color:var(--mut);margin-top:8px}
+dialog input,dialog select,dialog textarea{width:100%;background:#0b1d13;border:1px solid var(--line);border-radius:8px;padding:8px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+#lock{position:fixed;inset:0;z-index:10;background:var(--bg);display:grid;place-items:center;padding:16px}
+#lock .box{width:min(380px,100%);text-align:center}
+#lock input{width:100%;margin:12px 0;background:#0b1d13;border:1px solid var(--line);border-radius:10px;padding:10px}
+#err{color:#ff8a80;min-height:1.4em}
+.help{font-size:.82rem;color:var(--mut)}
+.link{background:none;border:0;color:var(--gold);text-decoration:underline;font-size:.9rem}
+#st{color:var(--mut);font-size:.85rem}
+</style>
+</head>
+<body>
+<div class="snow" id="snow" aria-hidden="true"></div>
+
+<div id="lock">
+  <div class="box">
+    <h2>🎄 Suivi de Noël</h2>
+    <p class="help">Mot de passe qui déchiffre tes données. Premier lancement : celui que tu choisis ici les protégera.</p>
+    <input id="pw" type="password" placeholder="Mot de passe" autocomplete="current-password">
+    <div id="err"></div>
+    <button class="btn" id="go">Ouvrir</button>
+    <p><button class="link" id="cfg0">⚙️ Synchro GitHub</button></p>
+  </div>
+</div>
+
+<main id="app" hidden>
+  <header class="hero">
+    <h1>Suivi de Noël</h1>
+    <div class="count" id="count"></div>
+  </header>
+
+  <section class="stats">
+    <div class="box"><small>Cadeaux livrés ou emballés</small><div class="big" id="prog"></div><div class="bar"><div id="pbar"></div></div></div>
+    <div class="box"><small>Dépensé (commandé et après) / budget</small><div class="big" id="spent"></div><div class="meta">Budget : <input class="bud" id="budget" type="number" min="0" step="10"> €</div><div class="bar"><div id="bbar"></div></div></div>
+    <div class="box"><small>Prévu au total</small><div class="big" id="plan"></div><div class="meta" id="left"></div></div>
+  </section>
+
+  <div class="people" id="people"></div>
+  <div class="alert" id="alert"></div>
+
+  <div class="tools">
+    <input id="q" type="search" placeholder="Rechercher…" aria-label="Rechercher">
+    <select id="fp" aria-label="Filtrer par personne"></select>
+    <select id="fs" aria-label="Filtrer par statut"></select>
+    <button class="btn" id="add">+ Ajouter un cadeau</button>
+  </div>
+
+  <div id="list"></div>
+
+  <footer class="row meta" style="margin-top:24px">
+    <span id="st"></span>
+    <span><button class="link" id="exp">Exporter</button> · <button class="link" id="cfg1">Synchro GitHub</button> · <button class="link" id="lk">Verrouiller</button></span>
+  </footer>
+</main>
+
+<dialog id="dlg">
+  <h2 id="dt">Cadeau</h2>
+  <label>Cadeau<input id="f_name"></label>
+  <div class="g2">
+    <label>Pour qui<input id="f_person" list="pl"></label>
+    <label>Prix (€)<input id="f_price" type="number" min="0" step="0.01"></label>
+  </div>
+  <datalist id="pl"></datalist>
+  <div class="g2">
+    <label>Magasin / site<input id="f_store"></label>
+    <label>Statut<select id="f_status"></select></label>
+  </div>
+  <label>Lien du produit<input id="f_url" type="url" placeholder="https://…"></label>
+  <div class="g2">
+    <label>Transporteur<select id="f_carrier"></select></label>
+    <label>N° de suivi<input id="f_track"></label>
+  </div>
+  <label>Livraison estimée<input id="f_eta" type="date"></label>
+  <label>Notes<textarea id="f_notes" rows="2"></textarea></label>
+  <div class="acts"><button class="btn alt" id="cx">Annuler</button><button class="btn" id="ok">Enregistrer</button></div>
+</dialog>
+
+<dialog id="cfgd">
+  <h2>Synchro GitHub</h2>
+  <p class="help">Les données sont chiffrées dans ton navigateur, puis enregistrées dans le fichier <b>data.enc.json</b> de ton dépôt. Crée un jeton « fine-grained » limité à ce dépôt, avec la permission <b>Contents : Read and write</b>. Le jeton reste sur cet appareil.</p>
+  <label>Dépôt (utilisateur/nom)<input id="c_repo" placeholder="monpseudo/noel"></label>
+  <label>Jeton GitHub<input id="c_tok" type="password" placeholder="github_pat_…"></label>
+  <div class="acts"><button class="btn alt" id="c_x">Fermer</button><button class="btn" id="c_ok">Enregistrer</button></div>
+</dialog>
+
+<script>
+const $=s=>document.querySelector(s);
+const ST=[['idee','💡 Idée'],['acheter','🛒 À acheter'],['commande','📦 Commandé'],['expedie','🚚 Expédié'],['livre','🏠 Livré'],['emballe','🎁 Emballé']];
+const CAR={'':['—',''],colissimo:['Colissimo','https://www.laposte.fr/outils/suivre-vos-envois?code='],chronopost:['Chronopost','https://www.chronopost.fr/tracking-no-powerpage?listeNumbersSelected='],mondial:['Mondial Relay','https://www.mondialrelay.fr/suivi-de-colis/?numeroExpedition='],ups:['UPS','https://www.ups.com/track?tracknum='],dhl:['DHL','https://www.dhl.com/fr-fr/home/tracking.html?tracking-id='],fedex:['FedEx','https://www.fedex.com/fedextrack/?trknbr='],gls:['GLS','https://gls-group.com/FR/fr/suivi-colis?match='],autre:['Autre','https://parcelsapp.com/fr/tracking/']};
+const F=['name','person','price','store','url','status','carrier','track','eta','notes'];
+let S={budget:500,items:[]},pw='',sha=null,editId=null,timer,cfg={};
+try{cfg=JSON.parse(localStorage.noelcfg||'{}')}catch(e){}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const stIdx=k=>ST.findIndex(s=>s[0]===k);
+const eur=n=>(+n||0).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+const status=t=>$('#st').textContent=t;
+
+/* neige */
+for(let i=0;i<26;i++){const f=document.createElement('i');f.textContent='❄';f.style.left=Math.random()*100+'%';f.style.fontSize=8+Math.random()*14+'px';f.style.animationDuration=9+Math.random()*12+'s';f.style.animationDelay=-Math.random()*20+'s';$('#snow').append(f)}
+
+/* chiffrement AES-GCM + PBKDF2 */
+const b64=u=>btoa(String.fromCharCode(...u)),ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function key(p,salt){const m=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function enc(o){const s=crypto.getRandomValues(new Uint8Array(16)),i=crypto.getRandomValues(new Uint8Array(12));const d=await crypto.subtle.encrypt({name:'AES-GCM',iv:i},await key(pw,s),new TextEncoder().encode(JSON.stringify(o)));return JSON.stringify({v:1,s:b64(s),i:b64(i),d:b64(new Uint8Array(d))})}
+async function dec(t){const o=JSON.parse(t);const d=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(o.i)},await key(pw,ub(o.s)),ub(o.d));return JSON.parse(new TextDecoder().decode(d))}
+
+/* GitHub */
+const api=()=>`https://api.github.com/repos/${cfg.repo}/contents/data.enc.json`;
+const H=()=>({Authorization:'Bearer '+cfg.token,Accept:'application/vnd.github+json'});
+async function rGet(){
+  if(cfg.token&&cfg.repo){const r=await fetch(api()+'?t='+Date.now(),{headers:H(),cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw Error('GitHub '+r.status);const j=await r.json();sha=j.sha;return atob(j.content.replace(/\n/g,''))}
+  try{const r=await fetch('data.enc.json?t='+Date.now(),{cache:'no-store'});return r.ok?await r.text():null}catch(e){return null}
+}
+async function rPut(t,retry){
+  const r=await fetch(api(),{method:'PUT',headers:H(),body:JSON.stringify({message:'Mise à jour du suivi',content:btoa(t),...(sha&&{sha})})});
+  if((r.status===409||r.status===422)&&!retry){await rGet();return rPut(t,1)}
+  if(!r.ok)throw Error('GitHub '+r.status);sha=(await r.json()).content.sha;
+}
+function save(){
+  status('Enregistrement…');clearTimeout(timer);
+  timer=setTimeout(async()=>{try{const t=await enc(S);localStorage.noelblob=t;if(cfg.token&&cfg.repo){await rPut(t);status('☁️ Synchronisé')}else status('💾 Enregistré sur cet appareil')}catch(e){status('⚠️ '+e.message+' (copie locale OK)')}},600);
+}
+
+/* déverrouillage */
+async function unlock(){
+  pw=$('#pw').value;if(!pw)return;$('#err').textContent='Déchiffrement…';
+  let t=null;
+  try{t=await rGet()}catch(e){$('#err').textContent='Lecture GitHub impossible : '+e.message;return}
+  if(!t)t=localStorage.noelblob;
+  try{if(t)S=await dec(t)}catch(e){$('#err').textContent='Mot de passe incorrect.';return}
+  $('#err').textContent='';$('#lock').hidden=true;$('#app').hidden=false;$('#pw').value='';
+  status(cfg.token?'☁️ Synchronisé':'💾 Local');render();
+}
+$('#go').onclick=unlock;$('#pw').onkeydown=e=>e.key==='Enter'&&unlock();
+$('#lk').onclick=()=>{S={budget:500,items:[]};pw='';$('#app').hidden=true;$('#lock').hidden=false;$('#pw').focus()};
+
+/* rendu */
+function render(){
+  const it=S.items,today=new Date().toISOString().slice(0,10);
+  const done=it.filter(i=>stIdx(i.status)>=4).length;
+  const bought=it.filter(i=>stIdx(i.status)>=2),spent=bought.reduce((a,i)=>a+(+i.price||0),0),plan=it.reduce((a,i)=>a+(+i.price||0),0);
+  $('#prog').textContent=`${done} / ${it.length}`;$('#pbar').style.width=(it.length?done/it.length*100:0)+'%';
+  $('#spent').textContent=eur(spent);$('#budget').value=S.budget;$('#bbar').style.width=Math.min(100,S.budget?spent/S.budget*100:0)+'%';
+  $('#plan').textContent=eur(plan);$('#left').textContent=S.budget-plan>=0?`Il reste ${eur(S.budget-plan)} sur le budget`:`Dépassement de ${eur(plan-S.budget)}`;
+  const ppl=[...new Set(it.map(i=>i.person.trim()).filter(Boolean))].sort();
+  $('#people').innerHTML=ppl.map(p=>`<span class="chip">${esc(p)} : ${eur(it.filter(i=>i.person.trim()===p).reduce((a,i)=>a+(+i.price||0),0))}</span>`).join('');
+  const fp=$('#fp').value,fs=$('#fs').value;
+  $('#fp').innerHTML='<option value="">Tout le monde</option>'+ppl.map(p=>`<option ${p===fp?'selected':''}>${esc(p)}</option>`).join('');
+  $('#fs').innerHTML='<option value="">Tous les statuts</option>'+ST.map(s=>`<option value="${s[0]}" ${s[0]===fs?'selected':''}>${s[1]}</option>`).join('');
+  $('#pl').innerHTML=ppl.map(p=>`<option value="${esc(p)}">`).join('');
+  const late=it.filter(i=>['commande','expedie'].includes(i.status)&&i.eta&&i.eta<today);
+  const al=$('#alert');al.style.display=late.length?'block':'none';al.innerHTML=late.length?`⚠️ Livraison en retard : ${late.map(i=>esc(i.name)).join(', ')}`:'';
+  const q=$('#q').value.toLowerCase();
+  const rows=it.filter(i=>(!$('#fp').value||i.person.trim()===$('#fp').value)&&(!$('#fs').value||i.status===$('#fs').value)&&(!q||(i.name+i.person+i.store+i.notes).toLowerCase().includes(q)))
+    .sort((a,b)=>stIdx(a.status)-stIdx(b.status)||(a.eta||'9').localeCompare(b.eta||'9'));
+  $('#list').innerHTML=rows.length?rows.map(i=>{
+    const c=CAR[i.carrier]||CAR[''],isLate=late.includes(i),d=stIdx(i.status)>=4;
+    const trk=i.track&&c[1]?`<a href="${c[1]}${encodeURIComponent(i.track)}" target="_blank" rel="noopener">Suivre ${esc(c[0])} ${esc(i.track)}</a>`:(i.track?esc(i.track):'');
+    return `<article class="item ${isLate?'late':''} ${d?'done':''}">
+      <div class="row"><span class="name">${esc(i.name)}</span><span class="price">${i.price?eur(i.price):''}</span></div>
+      <div class="row"><span class="meta">${i.person?'🎅 '+esc(i.person):''} ${i.store?' · '+esc(i.store):''} ${/^https?:/.test(i.url)?` · <a href="${esc(i.url)}" target="_blank" rel="noopener">lien</a>`:''}</span>
+      <select data-s="${i.id}" aria-label="Statut">${ST.map(s=>`<option value="${s[0]}" ${s[0]===i.status?'selected':''}>${s[1]}</option>`).join('')}</select></div>
+      ${trk||i.eta?`<div class="meta">${trk} ${i.eta?`· ${isLate?'⚠️ ':''}livraison le ${new Date(i.eta+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})}`:''}</div>`:''}
+      ${i.notes?`<div class="meta">📝 ${esc(i.notes)}</div>`:''}
+      <div class="row"><span></span><span><button class="ic" data-e="${i.id}" title="Modifier">✏️</button><button class="ic" data-d="${i.id}" title="Supprimer">🗑️</button></span></div></article>`}).join(''):'<div class="empty">Aucun cadeau ici pour l’instant. Ajoute ta première idée !</div>';
+  const t=new Date(),x=new Date(t.getFullYear(),11,25);if(t>x)x.setFullYear(t.getFullYear()+1);
+  const j=Math.ceil((x-t)/864e5);$('#count').innerHTML=j>0?`Noël dans <b>${j}</b> jour${j>1?'s':''}`:'Joyeux Noël ! 🎅';
+}
+
+/* actions */
+$('#list').onchange=e=>{const id=e.target.dataset.s;if(!id)return;S.items.find(i=>i.id==id).status=e.target.value;save();render()};
+$('#list').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.e)openForm(b.dataset.e);
+  if(b.dataset.d&&confirm('Supprimer ce cadeau ?')){S.items=S.items.filter(i=>i.id!=b.dataset.d);save();render()}};
+['q','fp','fs'].forEach(i=>$('#'+i).oninput=render);
+$('#budget').onchange=e=>{S.budget=+e.target.value||0;save();render()};
+$('#f_status').innerHTML=ST.map(s=>`<option value="${s[0]}">${s[1]}</option>`).join('');
+$('#f_carrier').innerHTML=Object.entries(CAR).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
+function openForm(id){
+  editId=id||null;const it=id?S.items.find(i=>i.id==id):{status:'idee',carrier:''};
+  $('#dt').textContent=id?'Modifier le cadeau':'Nouveau cadeau';
+  F.forEach(k=>$('#f_'+k).value=it[k]??'');$('#dlg').showModal();$('#f_name').focus();
+}
+$('#add').onclick=()=>openForm();$('#cx').onclick=()=>$('#dlg').close();
+$('#ok').onclick=()=>{
+  const o={};F.forEach(k=>o[k]=$('#f_'+k).value.trim());o.price=parseFloat(o.price)||0;
+  if(!o.name){$('#f_name').focus();return}
+  if(editId)Object.assign(S.items.find(i=>i.id==editId),o);else S.items.push({id:Date.now(),...o});
+  $('#dlg').close();save();render();
+};
+$('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));a.download='noel-sauvegarde.json';a.click()};
+
+/* config GitHub */
+const openCfg=()=>{$('#c_repo').value=cfg.repo||'';$('#c_tok').value=cfg.token||'';$('#cfgd').showModal()};
+$('#cfg0').onclick=$('#cfg1').onclick=openCfg;$('#c_x').onclick=()=>$('#cfgd').close();
+$('#c_ok').onclick=()=>{cfg={repo:$('#c_repo').value.trim(),token:$('#c_tok').value.trim()};localStorage.noelcfg=JSON.stringify(cfg);sha=null;$('#cfgd').close();if(!$('#app').hidden)save()};
+$('#pw').focus();
+</script>
+</body>
+</html>
