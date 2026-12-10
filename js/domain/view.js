@@ -5,7 +5,8 @@
  * C'est ce qui permet de les tester sans navigateur.
  */
 import { AMOUNT_REVEALING_PERSON_SORTS, NO_BUDGET_SORT_VALUE } from '../config.js';
-import { isDelivered, isLate, isWrapped, statusIndex } from './status.js';
+import { isGiftLate } from './shipping.js';
+import { isDelivered, isWrapped, statusIndex } from './status.js';
 
 /** Somme des prix d'une liste de cadeaux. */
 export function sumPrices(items) {
@@ -34,7 +35,7 @@ export function summarize(data, today) {
     budget,
     budgetRatio: budget ? Math.min(1, planned / budget) : 0,
     overBudget: budget > 0 && planned > budget,
-    lateItems: items.filter((i) => isLate(i, today)),
+    lateItems: items.filter((i) => isGiftLate(data, i, today)),
     allWrapped: count > 0 && wrapped === count,
   };
 }
@@ -55,12 +56,13 @@ const PERSON_COMPARATORS = {
 const remaining = (col) => (col.person.budget ? col.person.budget - col.total : NO_BUDGET_SORT_VALUE);
 const progress = (col) => (col.all.length ? col.all.filter(isDelivered).length / col.all.length : 1);
 
-const GIFT_COMPARATORS = {
+/** Comparateurs de cadeaux. `etaOf` donne la date de livraison estimée (celle du colis). */
+const giftComparators = (etaOf) => ({
   status: (a, b) => statusIndex(a.status) - statusIndex(b.status),
   alpha: (a, b) => a.name.localeCompare(b.name),
   price: (a, b) => (Number(b.price) || 0) - (Number(a.price) || 0),
-  eta: (a, b) => (a.eta || '9').localeCompare(b.eta || '9'),
-};
+  eta: (a, b) => (etaOf(a) || '9').localeCompare(etaOf(b) || '9'),
+});
 
 /**
  * Colonnes à afficher : une par personne, filtrées par la recherche et triées.
@@ -73,6 +75,7 @@ const GIFT_COMPARATORS = {
  * @param {boolean} [options.discreet] Mode discret : la recherche ne porte que sur les prénoms,
  *        et les tris qui révéleraient des montants sont ignorés
  * @param {string} options.today Date du jour (AAAA-MM-JJ)
+ * Chaque cadeau affiché est accompagné de son colis (ou null) : { item, late, parcel }.
  */
 export function buildColumns(data, { query = '', personSort = 'add', giftSort = 'status', discreet = false, today }) {
   const q = query.trim().toLowerCase();
@@ -96,14 +99,15 @@ export function buildColumns(data, { query = '', personSort = 'add', giftSort = 
   columns = columns.filter((c) => !q || c.nameMatches || c.all.some(matches));
   if (PERSON_COMPARATORS[pSort]) columns.sort(PERSON_COMPARATORS[pSort]);
 
-  const compareGifts = GIFT_COMPARATORS[gSort];
+  const parcels = new Map(data.parcels.map((p) => [p.id, p]));
+  const compareGifts = giftComparators((item) => parcels.get(item.parcelId)?.eta)[gSort];
   return columns.map((c) => {
     const visible = !q || c.nameMatches ? c.all : c.all.filter(matches);
     // Les cadeaux emballés vont toujours en bas de liste.
     const items = visible
       .slice()
       .sort((a, b) => Number(isWrapped(a)) - Number(isWrapped(b)) || compareGifts(a, b))
-      .map((item) => ({ item, late: isLate(item, today) }));
+      .map((item) => ({ item, late: isGiftLate(data, item, today), parcel: parcels.get(item.parcelId) ?? null }));
     return { ...c, items };
   });
 }

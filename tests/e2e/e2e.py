@@ -87,9 +87,13 @@ try:
         check('un clic fait avancer le statut', 'À acheter' in page.inner_text('.gift .pill'))
 
         page.click('.gift .name')
-        page.select_option('#f_carrier', 'ups'); page.fill('#f_track', '1Z999AA10123456784')
-        page.fill('#f_eta', '2026-12-01'); page.select_option('#f_status', 'commande')
+        check('colis : « aucun colis » par défaut, champs cachés', page.input_value('#f_parcel') == 'none' and page.is_hidden('#f_number'))
+        page.select_option('#f_parcel', 'new')
+        check('colis : les champs apparaissent', page.is_visible('#f_number') and page.input_value('#f_pstatus') == 'attendu')
+        page.select_option('#f_carrier', 'ups'); page.fill('#f_number', '1Z999AA10123456784')
+        page.fill('#f_eta', '2026-12-01')
         page.click('#gok')
+        check('le cadeau prend le statut du colis (Attendu → Commandé)', 'Commandé' in page.inner_text('.gift .pill'))
         href = page.get_attribute('.gift a[title="Suivre le colis"]', 'href')
         check('lien de suivi UPS', href == 'https://www.ups.com/track?tracknum=1Z999AA10123456784', href)
         check('lien produit', page.get_attribute('.gift a[title="Voir le produit"]', 'href') == 'https://www.amazon.fr/dp/X')
@@ -98,9 +102,31 @@ try:
 
         page.click('.gift .name'); page.click('#gdup')
         check('copie : titre et nom', page.inner_text('#gt') == 'Copie du cadeau' and page.input_value('#f_name') == 'Foulard')
-        check('copie : statut à acheter, sans suivi', page.input_value('#f_status') == 'acheter' and page.input_value('#f_track') == '')
+        check('copie : statut à acheter, sans suivi', page.input_value('#f_status') == 'acheter' and page.input_value('#f_parcel') == 'none')
         page.click('#gok')
         check('copie enregistrée', page.locator('.col:nth-of-type(1) .gift').count() == 2)
+
+        # --- deux cadeaux dans le même colis : le statut du colis se propage dans les deux sens
+        copy = page.locator('.col:nth-of-type(1) .gift', has_text='À acheter')
+        copy.locator('.name').click()
+        check('colis existant proposé avec son nombre de cadeaux', '(1 cadeau)' in page.inner_text('#f_parcel'))
+        page.select_option('#f_parcel', index=2)
+        check('colis existant : champs préremplis', page.input_value('#f_number') == '1Z999AA10123456784' and page.input_value('#f_carrier') == 'ups')
+        page.click('#gok')
+        check('copie rattachée : statut du colis', page.locator('.col:nth-of-type(1) .gift .pill', has_text='Commandé').count() == 2)
+
+        page.locator('.col:nth-of-type(1) .gift').first.locator('.name').click()
+        check('colis partagé : 2 cadeaux', '(2 cadeaux)' in page.inner_text('#f_parcel'))
+        page.screenshot(path=SHOTS + '/fiche-colis.png')
+        page.select_option('#f_pstatus', 'expedie'); page.click('#gok')
+        check('colis Expédié : les deux cadeaux avancent', page.locator('.col:nth-of-type(1) .gift .pill', has_text='Expédié').count() == 2)
+        check('message « autre cadeau mis à jour »', '1 autre cadeau mis à jour' in page.inner_text('#st'), page.inner_text('#st'))
+        page.locator('.col:nth-of-type(1) .gift').first.locator('.name').click()
+        page.select_option('#f_pstatus', 'attendu'); page.click('#gok')
+        check('colis Attendu : les deux cadeaux reculent', page.locator('.col:nth-of-type(1) .gift .pill', has_text='Commandé').count() == 2)
+        page.locator('.col:nth-of-type(1) .gift').first.locator('.name').click()
+        page.select_option('#f_parcel', 'none'); page.click('#gok')
+        check('un cadeau sorti du colis garde le colis aux autres', page.locator('.col:nth-of-type(1) .gift').count() == 2)
 
         # --- mode discret
         page.click('#disb')

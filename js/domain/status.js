@@ -1,7 +1,7 @@
 /**
  * Règles sur les statuts d'un cadeau (idée → … → emballé).
  */
-import { LATE_STATUSES, STATUS, STATUSES } from '../config.js';
+import { STATUS, STATUSES } from '../config.js';
 
 /** Position d'un statut dans la liste (-1 si inconnu). */
 export function statusIndex(key) {
@@ -27,13 +27,4 @@ export function isWrapped(item) {
 export function nextStatus(key) {
   const index = statusIndex(key);
   return index < STATUSES.length - 1 ? STATUSES[index + 1].key : key;
-}
-
-/**
- * Livraison en retard : commandé ou expédié, avec une date estimée déjà passée.
- * @param {{status: string, eta?: string}} item
- * @param {string} today Date du jour au format AAAA-MM-JJ
- */
-export function isLate(item, today) {
-  return LATE_STATUSES.includes(item.status) && Boolean(item.eta) && item.eta < today;
 }

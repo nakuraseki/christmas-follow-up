@@ -4,10 +4,14 @@
  */
 import { SHOPS, STATUS } from '../config.js';
 import { newId } from '../lib/ids.js';
+import { pruneEmptyParcels } from './shipping.js';
 import { nextStatus } from './status.js';
 
-/** Champs d'un cadeau saisis dans le formulaire. */
-export const GIFT_FIELDS = ['name', 'pid', 'price', 'store', 'url', 'status', 'carrier', 'track', 'eta', 'notes'];
+/**
+ * Champs d'un cadeau saisis dans le formulaire.
+ * Le suivi (transporteur, numéro, date estimée) n'en fait pas partie : il est porté par le colis (voir shipping.js).
+ */
+export const GIFT_FIELDS = ['name', 'pid', 'price', 'store', 'url', 'status', 'notes'];
 
 /**
  * Nettoie une saisie de formulaire : textes sans espaces superflus, prix et destinataire en nombres.
@@ -23,7 +27,7 @@ export function normalizeGiftInput(input) {
 
 /** Ajoute un cadeau et renvoie le cadeau créé. */
 export function addGift(data, input, makeId = newId) {
-  const gift = { id: makeId(), ...normalizeGiftInput(input) };
+  const gift = { id: makeId(), ...normalizeGiftInput(input), parcelId: null, orderId: null };
   data.items.push(gift);
   return gift;
 }
@@ -35,9 +39,10 @@ export function updateGift(data, id, input) {
   return gift;
 }
 
-/** Supprime un cadeau. */
+/** Supprime un cadeau (et son colis s'il n'a plus aucun cadeau). */
 export function removeGift(data, id) {
   data.items = data.items.filter((i) => i.id !== id);
+  pruneEmptyParcels(data);
 }
 
 /** Change seulement le statut d'un cadeau (mode discret). */
@@ -58,7 +63,7 @@ export function advanceGift(data, id) {
 
 /**
  * Brouillon d'une copie de cadeau : mêmes nom, prix, magasin, lien et notes,
- * mais sans suivi, à acheter. Le nom n'est pas modifié.
+ * mais sans colis, à acheter. Le nom n'est pas modifié.
  * @param {object} gift Cadeau d'origine
  */
 export function duplicateDraft(gift) {
@@ -70,9 +75,7 @@ export function duplicateDraft(gift) {
     url: gift.url,
     notes: gift.notes,
     status: STATUS.toBuy,
-    carrier: '',
-    track: '',
-    eta: '',
+    parcelId: null,
   };
 }
 

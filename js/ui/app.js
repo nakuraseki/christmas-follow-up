@@ -10,7 +10,8 @@ import { addPerson, removePerson, updatePerson } from '../domain/people.js';
 import { nextStatus } from '../domain/status.js';
 import { buildColumns, summarize } from '../domain/view.js';
 import { todayISO } from '../lib/dates.js';
-import { trackingUrl } from '../modules/parcels/index.js';
+import { parcelTitle, trackingUrl } from '../modules/parcels/index.js';
+import { applyParcelChoice, giftsOf, parcelOf } from '../domain/shipping.js';
 import { InvalidFileError, isCryptoAvailable, WrongPasswordError } from '../services/crypto.js';
 import { Session } from '../services/session.js';
 import { createRemote } from '../services/storage/index.js';
@@ -102,7 +103,24 @@ export function start() {
 
   const giftDialog = createGiftDialog({
     getPeople: () => session.data.people,
-    onSave: (id, input) => change((data) => (id ? updateGift(data, id, input) : addGift(data, input))),
+    getParcels: () =>
+      session.data.parcels.map((parcel) => ({
+        parcel,
+        title: parcelTitle(parcel),
+        count: giftsOf(session.data, parcel.id).length,
+      })),
+    onSave: (id, input, parcelChoice) => {
+      let aligned = [];
+      let giftId = id;
+      change((data) => {
+        const gift = id ? updateGift(data, id, input) : addGift(data, input);
+        giftId = gift.id;
+        aligned = applyParcelChoice(data, gift.id, parcelChoice);
+      });
+      // Seuls les autres cadeaux comptent : celui qu'on édite, l'utilisateur le voit déjà.
+      const others = aligned.filter((changedId) => changedId !== giftId).length;
+      if (others > 0) $('#st').textContent = `📦 ${others} autre${others > 1 ? 's' : ''} cadeau${others > 1 ? 'x' : ''} mis à jour avec le colis`;
+    },
     onStatusOnly: (id, status) => change((data) => setGiftStatus(data, id, status)),
     onDelete: (id) => {
       if (!confirm('Supprimer ce cadeau ?')) return false;
@@ -150,7 +168,8 @@ export function start() {
       if (gift && nextStatus(gift.status) !== gift.status) change((d) => advanceGift(d, id));
     } else if (action === 'tr') {
       const gift = data.items.find((i) => i.id === id);
-      const url = gift && trackingUrl(gift.carrier, gift.track);
+      const parcel = gift && parcelOf(data, gift);
+      const url = parcel && trackingUrl(parcel.carrier, parcel.number);
       if (url) window.open(url, '_blank', 'noopener');
     } else if (action === 'eg') {
       giftDialog.open({ gift: data.items.find((i) => i.id === id), discreet });

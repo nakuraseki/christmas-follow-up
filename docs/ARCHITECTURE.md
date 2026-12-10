@@ -43,18 +43,37 @@ qu'avec la copie chiffrée qui le contient, pour qu'une page fermée au mauvais 
 | `js/services/storage/` | Un fichier par fournisseur de stockage : `local.js` (navigateur), `github.js`, `static.js` (lecture du site). |
 | `js/state/migrations.js` | Fait passer les anciennes données au format actuel. |
 | `js/domain/view.js` | Calcule ce que l'écran doit montrer : totaux, colonnes filtrées et triées. |
-| `js/modules/parcels/` | Transporteurs et liens de suivi. Indépendant du reste (voir plus bas). |
+| `js/domain/shipping.js` | Règles qui relient cadeaux et colis (propagation des statuts, retards, colis vides). |
+| `js/modules/parcels/` | Colis : modèle, statuts, transporteurs, liens de suivi. Indépendant du reste (voir plus bas). |
 
-## Format des données (version 2)
+## Format des données (version 3)
 
 ```json
 {
-  "schema": 2,
-  "people": [{ "id": 1, "name": "Maman", "budget": 100, "bg": "bleu", "fg": "auto" }],
-  "items":  [{ "id": 2, "pid": 1, "name": "Foulard", "price": 35, "store": "", "url": "",
-               "status": "idee", "carrier": "", "track": "", "eta": "", "notes": "" }]
+  "schema": 3,
+  "people":  [{ "id": 1, "name": "Maman", "budget": 100, "bg": "bleu", "fg": "auto" }],
+  "items":   [{ "id": 2, "pid": 1, "name": "Foulard", "price": 35, "store": "", "url": "",
+                "status": "commande", "notes": "", "parcelId": 3, "orderId": null }],
+  "parcels": [{ "id": 3, "label": "", "carrier": "ups", "number": "1Z…", "eta": "2026-12-20", "status": "attendu" }],
+  "orders":  []
 }
 ```
+
+Un cadeau appartient à au plus un colis. Le suivi (transporteur, numéro, date estimée) vit dans le colis,
+jamais dans le cadeau. `orders` est réservé à l'onglet « Commandes » (prochaine livraison).
+
+## Cadeaux et colis : les règles (`domain/shipping.js`)
+
+- Statut du colis → statut des cadeaux, **dans les deux sens** : Attendu → Commandé, Expédié → Expédié, Livré → Livré.
+- Un cadeau **emballé** n'est jamais modifié.
+- Un cadeau rattaché à un colis prend le statut du colis ; sorti d'un colis, il repasse à Commandé s'il était expédié ou livré.
+- Le statut d'un cadeau reste modifiable à la main ; le prochain changement de statut du colis réaligne tout.
+- Un colis sans cadeau est supprimé automatiquement.
+- Retard : cadeau commandé ou expédié dont le colis a dépassé sa date estimée sans être livré.
+
+Le module colis ne connaît pas les cadeaux : `setParcelStatus()` renvoie `{id, from, to}` et c'est `shipping.js`
+qui en tire les conséquences. Chaque fonction de `shipping.js` renvoie les identifiants des cadeaux modifiés
+(pour afficher « N cadeaux mis à jour »).
 
 ## Recettes
 
@@ -80,6 +99,7 @@ Le serveur ne voit alors que des blocs chiffrés.
 `js/modules/parcels/` n'importe **rien** venant des cadeaux ni de Noël, et un test le vérifie.
 Ce sont les cadeaux qui dépendront des colis, jamais l'inverse. Pour le réutiliser dans une autre application,
 il suffit de copier le dossier. Les autres parties de l'application n'importent que depuis `modules/parcels/index.js`.
+Réutilisation : copier le dossier, donner à ton objet de données un tableau `parcels`, et appeler `addParcel`, `updateParcel`, `setParcelStatus`…
 
 ## Choix qui peuvent surprendre
 

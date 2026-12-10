@@ -34,16 +34,22 @@ test('version 1 : les noms de personnes en texte deviennent des personnes, sans 
   assert.ok(result.people.every((p) => p.budget === 0));
 });
 
-test('version 1 : aucune donnée n’est perdue', () => {
-  const old = { items: [{ id: 1, name: 'A', person: 'X', price: 12.5, url: 'https://a.fr', notes: 'n', track: '123', eta: '2026-12-20' }] };
-  const [item] = migrate(old).items;
+test('version 1 : aucune donnée n’est perdue (le suivi passe dans un colis)', () => {
+  const old = { items: [{ id: 1, name: 'A', person: 'X', price: 12.5, url: 'https://a.fr', notes: 'n', carrier: 'ups', track: '123', eta: '2026-12-20' }] };
+  const result = migrate(old, counter());
+  const [item] = result.items;
   assert.equal(item.price, 12.5);
   assert.equal(item.url, 'https://a.fr');
-  assert.equal(item.track, '123');
-  assert.equal(item.eta, '2026-12-20');
+  assert.equal(item.notes, 'n');
+  assert.ok(!('track' in item) && !('eta' in item) && !('carrier' in item));
+  assert.equal(result.parcels.length, 1);
+  assert.deepEqual(
+    [result.parcels[0].carrier, result.parcels[0].number, result.parcels[0].eta, item.parcelId],
+    ['ups', '123', '2026-12-20', result.parcels[0].id],
+  );
 });
 
-test('données actuelles sans champ schema (fichiers d’avant la refonte) : conservées et marquées version 2', () => {
+test('données actuelles sans champ schema (fichiers d’avant la refonte) : conservées et marquées à la version actuelle', () => {
   const current = {
     people: [{ id: 7, name: 'Papa', budget: 80, bg: 'bleu', fg: 'creme' }],
     items: [{ id: 8, name: 'Casque', pid: 7, price: 60, status: 'commande' }],
@@ -51,7 +57,44 @@ test('données actuelles sans champ schema (fichiers d’avant la refonte) : con
   const result = migrate(current);
   assert.equal(result.schema, SCHEMA_VERSION);
   assert.deepEqual(result.people, current.people);
-  assert.deepEqual(result.items, current.items);
+  assert.deepEqual(result.items, [{ ...current.items[0], parcelId: null, orderId: null }]);
+  assert.deepEqual([result.parcels, result.orders], [[], []]);
+});
+
+const v2 = (items) => ({ schema: 2, people: [{ id: 1, name: 'P', budget: 0 }], items: items.map((i, n) => ({ id: 10 + n, pid: 1, name: 'g' + n, ...i })) });
+
+test('v2 → v3 : les cadeaux au même numéro de suivi partagent un colis', () => {
+  const r = migrate(v2([
+    { carrier: 'ups', track: 'ABC', status: 'commande' },
+    { carrier: 'ups', track: 'abc', status: 'expedie', eta: '2026-12-20' },
+    { carrier: 'dhl', track: 'ABC', status: 'commande' },
+  ]), counter());
+  assert.equal(r.parcels.length, 2, 'même numéro mais autre transporteur = autre colis');
+  assert.equal(r.items[0].parcelId, r.items[1].parcelId);
+  assert.notEqual(r.items[0].parcelId, r.items[2].parcelId);
+  const shared = r.parcels.find((p) => p.id === r.items[0].parcelId);
+  assert.equal(shared.status, 'expedie', 'statut = le plus avancé');
+  assert.equal(shared.eta, '2026-12-20', 'première date non vide conservée');
+});
+
+test('v2 → v3 : statut du colis déduit des cadeaux', () => {
+  const statusOf = (giftStatus) => migrate(v2([{ carrier: 'ups', track: '1', status: giftStatus }]), counter()).parcels[0].status;
+  assert.equal(statusOf('commande'), 'attendu');
+  assert.equal(statusOf('expedie'), 'expedie');
+  assert.equal(statusOf('livre'), 'livre');
+  assert.equal(statusOf('emballe'), 'livre');
+});
+
+test('v2 → v3 : sans suivi, pas de colis ; aucune commande inventée', () => {
+  const r = migrate(v2([{ status: 'idee' }, { status: 'acheter' }]), counter());
+  assert.deepEqual([r.parcels, r.orders], [[], []]);
+  assert.ok(r.items.every((i) => i.parcelId === null && i.orderId === null));
+});
+
+test('v2 → v3 : une date estimée sans numéro crée quand même un colis', () => {
+  const r = migrate(v2([{ eta: '2026-12-18', status: 'commande' }]), counter());
+  assert.equal(r.parcels.length, 1);
+  assert.equal(r.parcels[0].eta, '2026-12-18');
 });
 
 test('la migration ne modifie pas l’original et est idempotente', () => {

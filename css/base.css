@@ -20,3 +20,4 @@ label{display:block;font-size:.85rem;color:var(--mut);margin-top:8px}
 .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
 .acts .push{margin-right:auto}
 .align-right{text-align:right}
+.hint{font-size:.8rem;opacity:.75;margin:6px 0 0}

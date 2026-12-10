@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addGift, advanceGift, duplicateDraft, isWebUrl, removeGift, setGiftStatus, shopFromUrl, updateGift } from '../js/domain/gifts.js';
 import { addPerson, removePerson, updatePerson } from '../js/domain/people.js';
-import { isDelivered, isLate, isWrapped, nextStatus, statusIndex, statusLabel } from '../js/domain/status.js';
+import { isDelivered, isWrapped, nextStatus, statusIndex, statusLabel } from '../js/domain/status.js';
+import { applyParcelChoice, isGiftLate } from '../js/domain/shipping.js';
 import { autoTextColor, contrast, isThemed, paperFor, resolveTheme, textOptions, validTextKey } from '../js/domain/theme.js';
 import { buildColumns, summarize } from '../js/domain/view.js';
 import { daysUntilChristmas, todayISO } from '../js/lib/dates.js';
@@ -10,7 +11,7 @@ import { stableStringify } from '../js/lib/canonical.js';
 import { THEME_BACKGROUNDS } from '../js/config.js';
 
 const TODAY = '2026-12-10';
-const fresh = () => ({ schema: 2, people: [], items: [] });
+const fresh = () => ({ schema: 3, people: [], items: [], parcels: [], orders: [] });
 const ids = () => {
   let n = 0;
   return () => ++n;
@@ -25,7 +26,8 @@ function sample() {
   const kid = addPerson(data, { name: 'Léo', budget: 0 }, nextId);
   const g = (pid, name, price, status, extra = {}) => addGift(data, { pid, name, price, status, ...extra }, nextId);
   g(mom.id, 'Foulard', 35, 'livre');
-  g(mom.id, 'Livre de cuisine', 24, 'expedie', { eta: '2026-12-05' }); // en retard
+  const book = g(mom.id, 'Livre de cuisine', 24, 'expedie');
+  applyParcelChoice(data, book.id, { mode: 'new', fields: { carrier: 'ups', number: '1Z', eta: '2026-12-05', status: 'expedie' } }, nextId); // en retard
   g(mom.id, 'Bougie', 18, 'idee');
   g(dad.id, 'Gants', 60, 'emballe'); // dépasse son budget
   g(kid.id, 'Lego', 40, 'commande', { store: 'Amazon', notes: 'boîte rouge' });
@@ -49,12 +51,21 @@ test('statuts : ordre, libellés, suivant, livré / emballé', () => {
   assert.ok(isWrapped({ status: 'emballe' }) && !isWrapped({ status: 'livre' }));
 });
 
-test('retard : seulement commandé ou expédié avec une date estimée dépassée', () => {
-  assert.ok(isLate({ status: 'commande', eta: '2026-12-09' }, TODAY));
-  assert.ok(isLate({ status: 'expedie', eta: '2026-12-01' }, TODAY));
-  assert.ok(!isLate({ status: 'expedie', eta: '2026-12-10' }, TODAY), 'le jour même n’est pas un retard');
-  assert.ok(!isLate({ status: 'expedie', eta: '' }, TODAY));
-  assert.ok(!isLate({ status: 'livre', eta: '2026-01-01' }, TODAY));
+test('retard : cadeau commandé ou expédié dont le colis a dépassé sa date estimée sans être livré', () => {
+  const late = (giftStatus, parcel) => {
+    const data = fresh();
+    const gift = addGift(data, { pid: 1, name: 'X', status: giftStatus }, () => 1);
+    if (parcel) applyParcelChoice(data, gift.id, { mode: 'new', fields: parcel }, () => 2);
+    gift.status = giftStatus; // on force le statut pour tester la règle de retard seule
+    return isGiftLate(data, gift, TODAY);
+  };
+  assert.ok(late('commande', { eta: '2026-12-09', status: 'attendu' }));
+  assert.ok(late('expedie', { eta: '2026-12-01', status: 'expedie' }));
+  assert.ok(!late('expedie', { eta: '2026-12-10', status: 'expedie' }), 'le jour même n’est pas un retard');
+  assert.ok(!late('expedie', { eta: '', status: 'expedie' }), 'sans date estimée');
+  assert.ok(!late('livre', { eta: '2026-01-01', status: 'livre' }), 'déjà livré');
+  assert.ok(!late('expedie', { eta: '2026-12-01', status: 'livre' }), 'colis livré : plus de retard');
+  assert.ok(!late('commande', null), 'sans colis, pas de date : pas de retard');
 });
 
 /* ---------- cadeaux ---------- */
@@ -97,15 +108,15 @@ test('cadeaux : un clic fait avancer le statut, jusqu’à emballé', () => {
   assert.equal(bougie.status, 'idee');
 });
 
-test('copie d’un cadeau : même nom (sans incrément), sans suivi, à acheter', () => {
+test('copie d’un cadeau : même nom (sans incrément), sans colis, à acheter', () => {
   const draft = duplicateDraft({
     pid: 3, name: 'Tome 3', price: 12.9, store: 'Fnac', url: 'https://f.fr', notes: 'n',
-    status: 'livre', carrier: 'ups', track: '1Z999', eta: '2026-12-20',
+    status: 'livre', parcelId: 55,
   });
   assert.equal(draft.name, 'Tome 3');
   assert.equal(draft.price, 12.9);
   assert.equal(draft.status, 'acheter');
-  assert.deepEqual([draft.carrier, draft.track, draft.eta], ['', '', '']);
+  assert.equal(draft.parcelId, null);
 });
 
 test('magasin deviné depuis le lien', () => {
@@ -206,6 +217,19 @@ test('colonnes : tris des cadeaux, emballés toujours en bas', () => {
   assert.equal(dad.items[0].item.name, 'Gants');
   data.items.find((i) => i.name === 'Foulard').status = 'emballe';
   assert.equal(mom('price').at(-1), 'Foulard', 'même le plus cher passe en bas une fois emballé');
+});
+
+test('colonnes : chaque cadeau est accompagné de son colis', () => {
+  const { data } = sample();
+  const entries = buildColumns(data, base)[0].items;
+  assert.equal(entries.find((e) => e.item.name === 'Livre de cuisine').parcel.carrier, 'ups');
+  assert.equal(entries.find((e) => e.item.name === 'Foulard').parcel, null);
+});
+
+test('colonnes : le tri par date de livraison suit la date du colis', () => {
+  const { data } = sample();
+  const order = buildColumns(data, { ...base, giftSort: 'eta' })[0].items.map((e) => e.item.name);
+  assert.deepEqual(order, ['Livre de cuisine', 'Foulard', 'Bougie'], 'avec date d’abord, sans date ensuite, emballés tout en bas');
 });
 
 test('colonnes : les cadeaux en retard sont signalés', () => {

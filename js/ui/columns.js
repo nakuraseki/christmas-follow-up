@@ -13,7 +13,7 @@ import { trackingUrl } from '../modules/parcels/index.js';
 const plural = (n) => `${n} cadeau${n > 1 ? 'x' : ''}`;
 
 /** Ligne d'un cadeau. */
-function giftHtml({ item, late }, person, discreet) {
+function giftHtml({ item, late, parcel }, person, discreet) {
   const wrapped = isWrapped(item);
   const paper = wrapped ? paperFor(item, person) : null;
   const classes = ['gift', wrapped && `done wrap pt${paper.patternIndex}`, late && 'late'].filter(Boolean).join(' ');
@@ -25,7 +25,7 @@ function giftHtml({ item, late }, person, discreet) {
       ? '<span class="dis" title="Lien du produit (masqué)">🔗</span>'
       : `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener" title="Voir le produit">🔗</a>`
     : '';
-  const tracking = trackingUrl(item.carrier, item.track);
+  const tracking = parcel ? trackingUrl(parcel.carrier, parcel.number) : '';
   // En mode discret : bouton (pas de lien survolable, l'adresse contiendrait le numéro de suivi).
   const trackLink = tracking
     ? discreet
@@ -33,7 +33,7 @@ function giftHtml({ item, late }, person, discreet) {
       : `<a href="${escapeHtml(tracking)}" target="_blank" rel="noopener" title="Suivre le colis">📦</a>`
     : '';
 
-  const date = item.eta ? formatShortDate(item.eta) : '';
+  const date = parcel?.eta ? formatShortDate(parcel.eta) : '';
   const meta = discreet
     ? 'Magasin · date'
     : `${late ? '⚠️ ' : ''}${date}${item.store ? `${date ? ' · ' : ''}${escapeHtml(item.store)}` : ''}`;

@@ -7,32 +7,37 @@
 import { STATUS, STATUSES, THEME_BACKGROUNDS } from '../config.js';
 import { GIFT_FIELDS, shopFromUrl } from '../domain/gifts.js';
 import { autoTextColor, backgroundColor, resolveTheme, textOptions, validTextKey } from '../domain/theme.js';
-import { CARRIERS } from '../modules/parcels/index.js';
+import { CARRIERS, PARCEL_STATUSES } from '../modules/parcels/index.js';
 import { $, fillSelect } from './dom.js';
 
 /* ---------------------------------------------------------------- Cadeau */
 
 /** Champs dont le contenu est masqué (et grisé) en mode discret. */
-const HIDDEN_WHEN_DISCREET = ['name', 'price', 'store', 'url', 'carrier', 'track', 'eta', 'notes'];
+const HIDDEN_WHEN_DISCREET = ['name', 'price', 'store', 'url', 'notes'];
+
+/** Champs du colis dans la fiche (communs à tous les cadeaux du colis). */
+const PARCEL_FIELDS = ['carrier', 'number', 'eta'];
 
 const PLACEHOLDERS = {
   name: 'Nom du cadeau',
   price: 'Prix',
   store: 'Magasin ou site',
   url: 'Lien du produit',
-  track: 'N° de suivi',
+  number: 'N° de suivi',
   notes: 'Notes',
 };
 
 /**
  * @param {object} handlers
  * @param {() => Array} handlers.getPeople
- * @param {(id: number|null, input: object) => void} handlers.onSave
+ * @param {() => Array<{parcel: object, title: string, count: number}>} handlers.getParcels colis existants, avec leur nombre de cadeaux
+ * @param {(id: number|null, input: object, parcelChoice: object) => void} handlers.onSave
+ *        parcelChoice : {mode: 'none'} | {mode: 'existing', parcelId, fields} | {mode: 'new', fields}
  * @param {(id: number, status: string) => void} handlers.onStatusOnly mode discret : seul le statut change
  * @param {(id: number) => boolean} handlers.onDelete demande confirmation ; renvoie vrai si le cadeau est supprimé
  * @param {(gift: object) => void} handlers.onDuplicate
  */
-export function createGiftDialog({ getPeople, onSave, onStatusOnly, onDelete, onDuplicate }) {
+export function createGiftDialog({ getPeople, getParcels, onSave, onStatusOnly, onDelete, onDuplicate }) {
   const dialog = $('#gdlg');
   let currentId = null;
   let currentGift = null;
@@ -40,6 +45,8 @@ export function createGiftDialog({ getPeople, onSave, onStatusOnly, onDelete, on
 
   fillSelect($('#f_status'), STATUSES.map((s) => ({ value: s.key, label: s.label })));
   fillSelect($('#f_carrier'), CARRIERS.map((c) => ({ value: c.key, label: c.label })));
+  fillSelect($('#f_pstatus'), PARCEL_STATUSES.map((s) => ({ value: s.key, label: s.label })));
+  let parcels = [];
   for (const [field, text] of Object.entries(PLACEHOLDERS)) $(`#f_${field}`).placeholder = text;
 
   // Magasin rempli automatiquement depuis le lien du produit (seulement s'il est vide).
@@ -47,6 +54,38 @@ export function createGiftDialog({ getPeople, onSave, onStatusOnly, onDelete, on
     if (discreet || $('#f_store').value.trim()) return;
     $('#f_store').value = shopFromUrl($('#f_url').value);
   });
+
+  const NONE = 'none';
+  const NEW = 'new';
+
+  /** Remplit les champs du colis (vides pour un nouveau colis). */
+  function fillParcelFields(parcel) {
+    for (const field of PARCEL_FIELDS) $(`#f_${field}`).value = parcel?.[field] ?? '';
+    $('#f_pstatus').value = parcel?.status ?? PARCEL_STATUSES[0].key;
+  }
+
+  /** Affiche les champs du colis selon le choix, et les remplit avec le colis choisi. */
+  function showParcelChoice(refill) {
+    const choice = $('#f_parcel').value;
+    $('#f_parcelbox').hidden = choice === NONE;
+    if (!refill) return;
+    fillParcelFields(choice === NONE || choice === NEW ? null : parcels.find((p) => String(p.parcel.id) === choice)?.parcel);
+  }
+  $('#f_parcel').addEventListener('change', () => showParcelChoice(true));
+
+  /** Lit le choix de colis dans le formulaire. */
+  function readParcelChoice() {
+    const choice = $('#f_parcel').value;
+    const fields = {
+      carrier: $('#f_carrier').value,
+      number: $('#f_number').value,
+      eta: $('#f_eta').value,
+      status: $('#f_pstatus').value,
+    };
+    if (choice === NONE) return { mode: 'none' };
+    if (choice === NEW) return { mode: 'new', fields };
+    return { mode: 'existing', parcelId: Number(choice), fields };
+  }
 
   $('#gcx').addEventListener('click', () => dialog.close());
   $('#gdel').addEventListener('click', () => {
@@ -68,7 +107,7 @@ export function createGiftDialog({ getPeople, onSave, onStatusOnly, onDelete, on
       $('#f_name').focus();
       return;
     }
-    onSave(currentId, input);
+    onSave(currentId, input, readParcelChoice());
     dialog.close();
   });
 
@@ -84,7 +123,7 @@ export function createGiftDialog({ getPeople, onSave, onStatusOnly, onDelete, on
       currentGift = gift;
       currentId = gift ? gift.id : null;
       discreet = isDiscreet;
-      const source = gift ?? draft ?? { pid, status: STATUS.idea, carrier: '' };
+      const source = gift ?? draft ?? { pid, status: STATUS.idea };
 
       fillSelect($('#f_pid'), getPeople().map((p) => ({ value: p.id, label: p.name })), source.pid);
       for (const field of GIFT_FIELDS) {
@@ -92,6 +131,17 @@ export function createGiftDialog({ getPeople, onSave, onStatusOnly, onDelete, on
         $(`#f_${field}`).value = discreet && HIDDEN_WHEN_DISCREET.includes(field) ? '' : (source[field] ?? '');
       }
       for (const field of [...HIDDEN_WHEN_DISCREET, 'pid']) $(`#f_${field}`).disabled = discreet;
+
+      // Colis : la liste contient « aucun », « nouveau » et les colis existants (rien n'est révélé en mode discret).
+      parcels = discreet ? [] : getParcels();
+      fillSelect($('#f_parcel'), [
+        { value: NONE, label: 'Aucun colis' },
+        { value: NEW, label: '➕ Nouveau colis' },
+        ...parcels.map((p) => ({ value: p.parcel.id, label: `${p.title} (${p.count} cadeau${p.count > 1 ? 'x' : ''})` })),
+      ], gift?.parcelId != null && parcels.some((p) => p.parcel.id === gift.parcelId) ? gift.parcelId : NONE);
+      $('#f_parcel').closest('label').hidden = discreet;
+      showParcelChoice(true);
+      if (discreet) $('#f_parcelbox').hidden = true;
 
       $('#gdel').hidden = !gift || discreet;
       $('#gdup').hidden = !gift || discreet;

@@ -9,7 +9,7 @@
 export const DATA_FILE = 'data.enc.json';
 
 /** Version du format des données (voir state/migrations.js). */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** Clés utilisées dans le localStorage. Ne pas les renommer : elles contiennent déjà tes données. */
 export const STORAGE_KEYS = {
@@ -49,6 +49,16 @@ export const STATUS = {
   shipped: 'expedie',
   delivered: 'livre',
   wrapped: 'emballe',
+};
+
+/**
+ * Statut qu'ont les cadeaux d'un colis selon le statut du colis.
+ * Les cadeaux emballés ne sont jamais modifiés (emballer est un geste manuel).
+ */
+export const PARCEL_TO_GIFT_STATUS = {
+  attendu: STATUS.ordered,
+  expedie: STATUS.shipped,
+  livre: STATUS.delivered,
 };
 
 /** Statuts pour lesquels une date de livraison dépassée est considérée comme un retard. */

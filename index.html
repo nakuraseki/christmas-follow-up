@@ -78,11 +78,18 @@
     <label>Statut<select id="f_status"></select></label>
   </div>
   <label>Lien du produit<input id="f_url" type="url" placeholder="https://…"></label>
-  <div class="g2">
-    <label>Transporteur<select id="f_carrier"></select></label>
-    <label>N° de suivi<input id="f_track"></label>
+  <label>Colis<select id="f_parcel"></select></label>
+  <div id="f_parcelbox" hidden>
+    <div class="g2">
+      <label>Transporteur<select id="f_carrier"></select></label>
+      <label>N° de suivi<input id="f_number"></label>
+    </div>
+    <div class="g2">
+      <label>Livraison estimée<input id="f_eta" type="date"></label>
+      <label>Statut du colis<select id="f_pstatus"></select></label>
+    </div>
+    <p class="hint" id="f_phint">Ces infos sont communes à tous les cadeaux du colis. Changer le statut du colis met à jour tous ses cadeaux (sauf les emballés).</p>
   </div>
-  <label>Livraison estimée<input id="f_eta" type="date"></label>
   <label>Notes<textarea id="f_notes" rows="3"></textarea></label>
   <div class="acts"><button class="btn alt" id="gdel" type="button">Supprimer</button><button class="btn alt push" id="gdup" type="button">Dupliquer</button><button class="btn alt" id="gcx" type="button">Annuler</button><button class="btn" id="gok" type="button">Enregistrer</button></div>
 </dialog>

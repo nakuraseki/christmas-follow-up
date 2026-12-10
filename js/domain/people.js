@@ -2,6 +2,7 @@
  * Règles sur les personnes. Les fonctions modifient l'objet `data` reçu.
  */
 import { newId } from '../lib/ids.js';
+import { pruneEmptyParcels } from './shipping.js';
 
 /**
  * Nettoie une saisie de formulaire de personne.
@@ -34,8 +35,9 @@ export function updatePerson(data, id, input) {
   return person;
 }
 
-/** Supprime une personne et tous ses cadeaux. */
+/** Supprime une personne et tous ses cadeaux (ainsi que les colis qui deviennent vides). */
 export function removePerson(data, id) {
   data.people = data.people.filter((p) => p.id !== id);
   data.items = data.items.filter((i) => i.pid !== id);
+  pruneEmptyParcels(data);
 }

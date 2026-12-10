@@ -12,7 +12,7 @@ import { fakeGitHub, memoryStorage } from './helpers/fakes.js';
 const PASSWORD = 'mot-de-passe-de-test';
 const CONFIG = { repo: 'moi/noel', token: 'good-token' };
 
-const vault = (people = []) => ({ schema: 2, people, items: [] });
+const vault = (people = []) => ({ schema: 3, people, items: [], parcels: [], orders: [] });
 
 /** Prépare un environnement : faux GitHub, stockage local, journal des statuts. */
 function setup({ content = null, localBlob = null, dirty = 0, writable = true } = {}) {
@@ -180,7 +180,7 @@ test('changement de jeton : même contenu → rien à enregistrer', async () => 
 });
 
 test('changement de jeton : même contenu mais champs dans un autre ordre → toujours « identique »', async () => {
-  const reordered = { items: [], people: [{ budget: 0, name: 'Maman', id: 1 }], schema: 2 };
+  const reordered = { items: [], people: [{ budget: 0, name: 'Maman', id: 1 }], schema: 3, parcels: [], orders: [] };
   const env = setup({ content: await encrypt(reordered, PASSWORD) });
   const session = await env.open();
   assert.equal(await session.setRemote(createGitHubProvider(CONFIG, { fetchFn: env.gh.fetchFn })), 'same');
