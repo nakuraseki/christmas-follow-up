@@ -380,7 +380,7 @@ const cr=(a,b)=>{const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y
 const tcol=p=>{const b=(BG[p.bg]||BG.sapin)[1],f=p.fg&&p.fg!=='auto'&&FG[p.fg]?FG[p.fg][1]:(cr(b,'#f6efe0')>=cr(b,'#111111')?'#f6efe0':'#111111');return{bg:b,fg:f}};
 function sw(){
   const b=(BG[pbg]||BG.sapin)[1];
-  if(pfg!=='auto'&&cr(b,FG[pfg][1])<4.5)pfg='auto';
+  if(pfg!=='auto'&&(!FG[pfg]||cr(b,FG[pfg][1])<4.5))pfg='auto';
   const au=tcol({bg:pbg,fg:'auto'}).fg;
   $('#p_bgs').innerHTML=Object.entries(BG).map(([k,v])=>`<button type="button" data-bg="${k==='sapin'?'':k}" aria-pressed="${(pbg||'sapin')===k}" title="${v[0]}" style="background:${v[1]};width:30px;padding:0"></button>`).join('');
   $('#p_fgs').innerHTML=Object.entries(FG).map(([k,v])=>`<button type="button" data-fg="${k}" aria-pressed="${pfg===k}" ${k!=='auto'&&cr(b,v[1])<4.5?'disabled':''} style="background:${b};color:${v[1]||au}">${v[0]}</button>`).join('');
