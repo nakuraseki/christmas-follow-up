@@ -34,7 +34,7 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:20px 16p
 .pill:hover{border-color:var(--gold)}
 .addg{background:transparent;border:1px dashed var(--gold);color:var(--gold);border-radius:10px;padding:8px}
 .ic{background:none;border:0;font-size:1.05rem;padding:2px 4px}
-.empty{text-align:center;color:var(--mut);padding:40px 0;grid-column:1/-1}
+.empty{text-align:center;text-wrap:balance;color:var(--mut);padding:40px 12px;grid-column:1/-1}
 dialog{background:var(--bg2);color:var(--txt);border:1px solid var(--gold);border-radius:16px;padding:18px;width:min(540px,94vw)}
 dialog::backdrop{background:#000a}
 dialog input,dialog select,dialog textarea{width:100%;background:#0b1d13;border:1px solid var(--line);border-radius:8px;padding:8px}
@@ -67,7 +67,7 @@ dialog :disabled{opacity:.5;font-style:italic}
 .tabs button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
 
 /* Commandes */
-.orders{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px;align-items:start}
+.orders{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:14px;align-items:start}
 .ord{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .ord.inbox{border-style:dashed;background:transparent}
 .ord.over{border-color:var(--gold)}
@@ -108,3 +108,9 @@ dialog :disabled{opacity:.5;font-style:italic}
 label.inline{display:flex;gap:8px;align-items:center;margin:6px 0}
 label.inline input{width:auto}
 @media(min-width:900px){#view_orders.drawer-open .orders{margin-right:420px}}
+
+/* Téléphone : le tiroir devient un panneau en bas de l'écran, les commandes restent visibles au-dessus */
+@media(max-width:899px){
+    #drawer{top:auto;left:0;right:0;width:auto;height:65vh;padding:14px 14px 80px;border-left:0;border-top:1px solid var(--gold);border-radius:16px 16px 0 0;box-shadow:0 -8px 24px #0008}
+    #view_orders.drawer-open{padding-bottom:65vh}
+}
