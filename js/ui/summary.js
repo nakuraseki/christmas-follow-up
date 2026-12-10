@@ -23,6 +23,9 @@ export function renderSummary(summary, { discreet }) {
   $('#bbar').style.width = `${summary.budgetRatio * 100}%`;
   $('#bbar').className = summary.overBudget && !discreet ? 'over' : '';
 
+  $('#feebox').hidden = !summary.hasOrders;
+  $('#fees').textContent = discreet ? 'Frais' : formatEuro(summary.fees);
+
   const late = summary.lateItems;
   $('#alert').hidden = !late.length;
   $('#alert').innerHTML = !late.length

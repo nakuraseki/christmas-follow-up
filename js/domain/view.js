@@ -5,6 +5,7 @@
  * C'est ce qui permet de les tester sans navigateur.
  */
 import { AMOUNT_REVEALING_PERSON_SORTS, NO_BUDGET_SORT_VALUE } from '../config.js';
+import { totalFees } from './orders.js';
 import { isGiftLate } from './shipping.js';
 import { isDelivered, isWrapped, statusIndex } from './status.js';
 
@@ -32,6 +33,8 @@ export function summarize(data, today) {
     deliveredRatio: count ? delivered / count : 0,
     wrappedRatio: count ? wrapped / count : 0,
     planned,
+    fees: totalFees(data), // frais de commandes : à part, jamais dans les budgets
+    hasOrders: data.orders.length > 0,
     budget,
     budgetRatio: budget ? Math.min(1, planned / budget) : 0,
     overBudget: budget > 0 && planned > budget,

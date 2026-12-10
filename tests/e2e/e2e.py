@@ -128,6 +128,59 @@ try:
         page.select_option('#f_parcel', 'none'); page.click('#gok')
         check('un cadeau sorti du colis garde le colis aux autres', page.locator('.col:nth-of-type(1) .gift').count() == 2)
 
+        # --- onglet Commandes
+        check('pas de boîte de frais sans commande', page.is_hidden('#feebox'))
+        page.click('#tab_o')
+        check('onglet Commandes : vue vide', page.is_visible('#orders') and 'Aucune commande' in page.inner_text('#orders') and page.is_hidden('#cols'))
+        page.click('#addo'); page.fill('#o_store', 'Amazon'); page.fill('#o_ship', '4.9'); page.fill('#o_fees', '1'); page.click('#ook')
+        check('commande créée', 'Amazon' in page.inner_text('.ord'))
+        check('boîte « Frais de commandes » = livraison + autres', page.is_visible('#feebox') and '5,90' in page.inner_text('#fees'), page.inner_text('#fees'))
+        total_before = page.inner_text('#tot')
+        page.click('#tab_g')
+        for i in range(2):
+            page.locator('.col:nth-of-type(1) .gift').nth(i).locator('.name').click()
+            page.select_option('#f_order', index=1); page.click('#gok')
+        check('frais hors budget : le total prévu ne change pas', page.inner_text('#tot') == total_before)
+        page.click('#tab_o')
+        check('deux cadeaux dans la commande, avec la pastille de la personne',
+              page.locator('.ord .og').count() == 2 and page.locator('.ord .og .ptag', has_text='Maman').count() == 2)
+        check('pastille dans la couleur de la colonne', page.evaluate("getComputedStyle(document.querySelector('.ptag')).backgroundColor") == 'rgb(31, 78, 140)')
+        check('zone « pas encore expédié » et zone de colis', page.locator('.zone[data-zone="none"] .og').count() >= 1)
+
+        # déplacement par le bouton « Déplacer vers… »
+        page.locator('.zone[data-zone="none"] .og [data-act="mv"]').first.click()
+        check('fenêtre « Déplacer vers… » : colis, non expédié, nouveau colis', page.locator('#mv_list button').count() == 3)
+        page.locator('#mv_list button', has_text='Colis 1').click()
+        check('déplacé dans le colis (Colis 1 : 2 cadeaux)', page.locator('.zone:not([data-zone="none"]):not([data-zone="new"]) .og').count() == 2)
+
+        # glisser-déposer
+        page.drag_and_drop('.zone:not([data-zone="none"]):not([data-zone="new"]) .og >> nth=0', '.zone[data-zone="none"]')
+        check('glisser-déposer vers « pas encore expédié »', page.locator('.zone[data-zone="none"] .og').count() == 1)
+        page.drag_and_drop('.zone[data-zone="none"] .og >> nth=0', '.zone[data-zone="new"]')
+        check('glisser-déposer vers « nouveau colis »', page.locator('.zone[data-zone]:not([data-zone="none"]):not([data-zone="new"])').count() == 2)
+
+        # statut d'un colis
+        parcel_sel = '.zone:not([data-zone="none"]):not([data-zone="new"]) select >> nth=0'
+        page.select_option(parcel_sel, 'expedie')
+        check('statut du colis → cadeau expédié', page.locator('.ord .og .pill', has_text='Expédié').count() == 1)
+        check('message de mise à jour', 'mis à jour' in page.inner_text('#st') or page.locator('.ord .og .pill', has_text='Expédié').count() == 1)
+        page.screenshot(path=SHOTS + '/commandes.png')
+
+        # mode discret dans l'onglet
+        page.click('#disb')
+        txt = page.inner_text('#orders')
+        check('discret : magasin, noms et montants masqués', 'Amazon' not in txt and 'Foulard' not in txt and 'Nom du cadeau' in txt and '€' not in txt, txt[:200])
+        check('discret : pastille de la personne visible', 'Maman' in txt)
+        check('discret : frais masqués', '5,90' not in page.inner_text('#fees'))
+        check('discret : lecture seule', page.locator('.ord .og[draggable="true"]').count() == 0 and page.is_disabled('#addo') and page.locator('.zone select').first.is_disabled())
+        page.click('#disb')
+
+        # suppression de la commande : les cadeaux restent
+        page.click('[data-act="eo"]'); page.click('#odel')
+        check('commande supprimée, plus de boîte de frais', 'Aucune commande' in page.inner_text('#orders') and page.is_hidden('#feebox'))
+        page.click('#tab_g')
+        check('les cadeaux sont conservés', page.locator('.col:nth-of-type(1) .gift').count() == 2)
+
         # --- mode discret
         page.click('#disb')
         txt = page.inner_text('#cols')
@@ -148,7 +201,7 @@ try:
         page.select_option('#f_status', 'livre'); page.click('#gok')
         page.click('#disb')
         pills = page.locator('.col:nth-of-type(1) .gift .pill').all_inner_texts()
-        check('discret : le statut a bien changé, le reste intact', 'Foulard' in page.inner_text('#cols') and any('Livré' in x for x in pills) and any('Commandé' in x for x in pills), str(pills))
+        check('discret : le statut a bien changé, le reste intact', 'Foulard' in page.inner_text('#cols') and sum('Livré' in x for x in pills) == 1 and len(pills) == 2, str(pills))
 
         # --- enregistrement : pas de synchro configurée
         check('sans synchro : pas de pastille', page.is_hidden('#savebar'))

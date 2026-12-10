@@ -6,21 +6,23 @@
  */
 import { AMOUNT_REVEALING_PERSON_SORTS, GIFT_SORTS, PERSON_SORTS, STATUS_TEXT } from '../config.js';
 import { addGift, advanceGift, duplicateDraft, removeGift, setGiftStatus, updateGift } from '../domain/gifts.js';
+import { addOrder, findOrder, moveGift, orderView, removeOrder, setGiftOrder, updateOrder } from '../domain/orders.js';
 import { addPerson, removePerson, updatePerson } from '../domain/people.js';
 import { nextStatus } from '../domain/status.js';
 import { buildColumns, summarize } from '../domain/view.js';
 import { todayISO } from '../lib/dates.js';
-import { parcelTitle, trackingUrl } from '../modules/parcels/index.js';
-import { applyParcelChoice, giftsOf, parcelOf } from '../domain/shipping.js';
+import { findParcel, parcelTitle, trackingUrl, updateParcel } from '../modules/parcels/index.js';
+import { applyParcelChoice, changeParcelStatus, giftsOf, parcelOf } from '../domain/shipping.js';
 import { InvalidFileError, isCryptoAvailable, WrongPasswordError } from '../services/crypto.js';
 import { Session } from '../services/session.js';
 import { createRemote } from '../services/storage/index.js';
 import { GitHubError } from '../services/storage/github.js';
 import { createLocalStore } from '../services/storage/local.js';
 import { columnsHtml } from './columns.js';
-import { createConfigDialog, createGiftDialog, createPersonDialog } from './dialogs.js';
+import { createConfigDialog, createGiftDialog, createMoveDialog, createOrderDialog, createParcelDialog, createPersonDialog } from './dialogs.js';
 import { $, fillSelect } from './dom.js';
 import { createEffects } from './effects.js';
+import { moveTargets, ordersHtml } from './orders.js';
 import { renderSummary } from './summary.js';
 
 const JUST_SAVED_DELAY = 1200;
@@ -75,6 +77,7 @@ export function start() {
     });
     renderSummary(summary, { discreet });
     $('#cols').innerHTML = columnsHtml(columns, { discreet, hasPeople: data.people.length > 0 });
+    $('#orders').innerHTML = ordersHtml(data.orders.map((order) => orderView(data, order)), { people: data.people, discreet });
     effects.setAllWrapped(summary.allWrapped);
   }
 
@@ -86,12 +89,29 @@ export function start() {
     await saved; // …qui se termine en arrière-plan
   }
 
+  /** Message en pied de page quand une modification a aligné d'autres cadeaux. */
+  function notifyAligned(count, wording = 'mis à jour avec le colis') {
+    if (count > 0) $('#st').textContent = `📦 ${count} cadeau${count > 1 ? 'x' : ''} ${wording}`;
+  }
+
+  /* ---------- onglets ---------- */
+
+  function setTab(name) {
+    $('#view_gifts').hidden = name !== 'gifts';
+    $('#view_orders').hidden = name !== 'orders';
+    $('#tab_g').setAttribute('aria-pressed', String(name === 'gifts'));
+    $('#tab_o').setAttribute('aria-pressed', String(name === 'orders'));
+  }
+  $('#tab_g').addEventListener('click', () => setTab('gifts'));
+  $('#tab_o').addEventListener('click', () => setTab('orders'));
+
   /* ---------- mode discret ---------- */
 
   function setDiscreet(value) {
     discreet = value;
     $('#disb').textContent = value ? '👁 Quitter le mode discret' : '🙈 Mode discret';
     $('#addp').disabled = value;
+    $('#addo').disabled = value;
     $('#exp').disabled = value;
     // Les tris qui révèleraient des montants sont masqués dans la liste.
     for (const option of $('#sp').options) option.hidden = value && AMOUNT_REVEALING_PERSON_SORTS.includes(option.value);
@@ -109,12 +129,14 @@ export function start() {
         title: parcelTitle(parcel),
         count: giftsOf(session.data, parcel.id).length,
       })),
-    onSave: (id, input, parcelChoice) => {
+    getOrders: () => session.data.orders.map((o) => ({ id: o.id, label: o.store || 'Commande sans magasin' })),
+    onSave: (id, input, parcelChoice, orderId) => {
       let aligned = [];
       let giftId = id;
       change((data) => {
         const gift = id ? updateGift(data, id, input) : addGift(data, input);
         giftId = gift.id;
+        setGiftOrder(data, gift.id, orderId);
         aligned = applyParcelChoice(data, gift.id, parcelChoice);
       });
       // Seuls les autres cadeaux comptent : celui qu'on édite, l'utilisateur le voit déjà.
@@ -129,6 +151,31 @@ export function start() {
     },
     onDuplicate: (gift) => giftDialog.open({ draft: duplicateDraft(gift), discreet }),
   });
+
+  const orderDialog = createOrderDialog({
+    onSave: (id, input) => change((data) => (id ? updateOrder(data, id, input) : addOrder(data, input))),
+    onDelete: (id) => {
+      if (!confirm('Supprimer cette commande ? Les cadeaux sont conservés (sans commande).')) return false;
+      change((data) => removeOrder(data, id));
+      return true;
+    },
+  });
+
+  const parcelDialog = createParcelDialog({
+    onSave: (id, fields) => change((data) => updateParcel(data, id, fields)),
+  });
+
+  /** Déplace un cadeau dans sa commande (`zone` : n° de colis, 'none' ou 'new'). */
+  function moveGiftTo(giftId, zone) {
+    const target = zone === 'none' || zone === 'new' ? zone : Number(zone);
+    let aligned = [];
+    change((data) => {
+      aligned = moveGift(data, giftId, target);
+    });
+    notifyAligned(aligned.length, 'mis à jour');
+  }
+
+  const moveDialog = createMoveDialog({ onPick: moveGiftTo });
 
   const personDialog = createPersonDialog({
     onSave: (id, input) => change((data) => (id ? updatePerson(data, id, input) : addPerson(data, input))),
@@ -150,6 +197,80 @@ export function start() {
       }
       return null; // sans session ouverte, la config est prise en compte à l'ouverture
     },
+  });
+
+  /* ---------- onglet Commandes ---------- */
+
+  $('#addo').addEventListener('click', () => orderDialog.open(null));
+
+  $('#orders').addEventListener('click', (event) => {
+    if (event.target.closest('a') || event.target.closest('select')) return;
+    const target = event.target.closest('[data-act]');
+    if (!target || !session) return;
+    const id = Number(target.dataset.id);
+    const action = target.dataset.act;
+    const { data } = session;
+    if (action === 'tr') {
+      const gift = data.items.find((i) => i.id === id);
+      const parcel = gift && parcelOf(data, gift);
+      const url = parcel && trackingUrl(parcel.carrier, parcel.number);
+      if (url) window.open(url, '_blank', 'noopener');
+      return;
+    }
+    if (discreet) return; // l'onglet est en lecture seule en mode discret
+    if (action === 'eg') giftDialog.open({ gift: data.items.find((i) => i.id === id), discreet });
+    else if (action === 'eo') orderDialog.open(findOrder(data, id));
+    else if (action === 'ek') parcelDialog.open(findParcel(data, id));
+    else if (action === 'mv') {
+      const gift = data.items.find((i) => i.id === id);
+      const order = gift && findOrder(data, gift.orderId);
+      if (order) moveDialog.open(id, moveTargets(orderView(data, order), gift));
+    }
+  });
+
+  $('#orders').addEventListener('change', (event) => {
+    const select = event.target.closest('select[data-act="ps"]');
+    if (!select || !session || discreet) return;
+    let aligned = [];
+    change((data) => {
+      aligned = changeParcelStatus(data, Number(select.dataset.id), select.value);
+    });
+    notifyAligned(aligned.length);
+  });
+
+  // Glisser-déposer : un cadeau ne peut aller que dans une zone de sa propre commande.
+  let dragged = null;
+  $('#orders').addEventListener('dragstart', (event) => {
+    const row = event.target.closest?.('.og');
+    if (!row || discreet) return event.preventDefault();
+    dragged = { id: Number(row.dataset.id), order: row.closest('.ord').dataset.order };
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', String(dragged.id));
+    row.classList.add('dragging');
+  });
+  $('#orders').addEventListener('dragend', () => {
+    dragged = null;
+    document.querySelectorAll('.dragging,.zone.over').forEach((el) => el.classList.remove('dragging', 'over'));
+  });
+  const dropZone = (event) => {
+    const zone = event.target.closest?.('.zone');
+    return zone && dragged && zone.dataset.order === dragged.order ? zone : null;
+  };
+  $('#orders').addEventListener('dragover', (event) => {
+    const zone = dropZone(event);
+    if (!zone) return;
+    event.preventDefault();
+    document.querySelectorAll('.zone.over').forEach((el) => el !== zone && el.classList.remove('over'));
+    zone.classList.add('over');
+  });
+  $('#orders').addEventListener('drop', (event) => {
+    const zone = dropZone(event);
+    if (!zone) return;
+    event.preventDefault();
+    const giftId = dragged.id;
+    dragged = null;
+    document.querySelectorAll('.zone.over').forEach((el) => el.classList.remove('over'));
+    moveGiftTo(giftId, zone.dataset.zone);
   });
 
   /* ---------- clics dans les colonnes ---------- */
@@ -277,6 +398,7 @@ export function start() {
     effects.reset();
     $('#disb').hidden = true;
     $('#savebar').hidden = true;
+    setTab('gifts');
     $('#app').hidden = true;
     $('#lock').hidden = false;
     $('#pw').focus();

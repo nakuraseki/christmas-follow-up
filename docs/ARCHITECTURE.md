@@ -43,6 +43,8 @@ qu'avec la copie chiffrée qui le contient, pour qu'une page fermée au mauvais 
 | `js/services/storage/` | Un fichier par fournisseur de stockage : `local.js` (navigateur), `github.js`, `static.js` (lecture du site). |
 | `js/state/migrations.js` | Fait passer les anciennes données au format actuel. |
 | `js/domain/view.js` | Calcule ce que l'écran doit montrer : totaux, colonnes filtrées et triées. |
+| `js/domain/orders.js` | Commandes : frais, cadeaux d'une commande, déplacement entre colis. |
+| `js/ui/orders.js` | Onglet « Commandes » (HTML des cartes, destinations de « Déplacer vers… »). |
 | `js/domain/shipping.js` | Règles qui relient cadeaux et colis (propagation des statuts, retards, colis vides). |
 | `js/modules/parcels/` | Colis : modèle, statuts, transporteurs, liens de suivi. Indépendant du reste (voir plus bas). |
 
@@ -59,8 +61,8 @@ qu'avec la copie chiffrée qui le contient, pour qu'une page fermée au mauvais 
 }
 ```
 
-Un cadeau appartient à au plus un colis. Le suivi (transporteur, numéro, date estimée) vit dans le colis,
-jamais dans le cadeau. `orders` est réservé à l'onglet « Commandes » (prochaine livraison).
+Un cadeau appartient à au plus un colis et au plus une commande. Le suivi (transporteur, numéro, date estimée) vit dans le colis,
+jamais dans le cadeau. Une commande : `{ id, store, shipping, otherFees, notes }`.
 
 ## Cadeaux et colis : les règles (`domain/shipping.js`)
 
@@ -93,6 +95,16 @@ Les anciens fichiers se mettent à jour tout seuls à l'ouverture.
 **Brancher un autre serveur que GitHub** : créer `js/services/storage/monserveur.js` avec la même forme que `github.js`
 (`canWrite`, `revision`, `read()`, `write(text)`), puis l'ajouter dans `storage/index.js`. Le reste ne change pas.
 Le serveur ne voit alors que des blocs chiffrés.
+
+## Commandes (`domain/orders.js`)
+
+- Les frais (livraison + autres) appartiennent à la commande : jamais dans le budget d'une personne, jamais répartis.
+  Ils s'affichent dans la carte de la commande et dans la boîte « Frais de commandes » du résumé.
+- Une carte de commande montre ses cadeaux par colis, plus « Pas encore expédié ». Un colis apparaît dans chaque commande
+  dont il contient un cadeau (avec seulement les cadeaux de cette commande).
+- Déplacer un cadeau (glisser-déposer ou « Déplacer vers… ») = `moveGift()` : mêmes règles de statut que dans la fiche cadeau.
+  Un cadeau ne se déplace que dans sa propre commande. Il n'existe pas de colis vide : la zone « Nouveau colis » en crée un à la volée.
+- Supprimer une commande conserve ses cadeaux. En mode discret, l'onglet est en lecture seule.
 
 ## Le module colis est indépendant
 

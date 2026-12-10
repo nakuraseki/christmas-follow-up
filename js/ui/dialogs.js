@@ -8,6 +8,7 @@ import { STATUS, STATUSES, THEME_BACKGROUNDS } from '../config.js';
 import { GIFT_FIELDS, shopFromUrl } from '../domain/gifts.js';
 import { autoTextColor, backgroundColor, resolveTheme, textOptions, validTextKey } from '../domain/theme.js';
 import { CARRIERS, PARCEL_STATUSES } from '../modules/parcels/index.js';
+import { escapeHtml } from '../lib/format.js';
 import { $, fillSelect } from './dom.js';
 
 /* ---------------------------------------------------------------- Cadeau */
@@ -31,13 +32,14 @@ const PLACEHOLDERS = {
  * @param {object} handlers
  * @param {() => Array} handlers.getPeople
  * @param {() => Array<{parcel: object, title: string, count: number}>} handlers.getParcels colis existants, avec leur nombre de cadeaux
- * @param {(id: number|null, input: object, parcelChoice: object) => void} handlers.onSave
+ * @param {() => Array<{id: number, label: string}>} handlers.getOrders commandes existantes
+ * @param {(id: number|null, input: object, parcelChoice: object, orderId: number|null) => void} handlers.onSave
  *        parcelChoice : {mode: 'none'} | {mode: 'existing', parcelId, fields} | {mode: 'new', fields}
  * @param {(id: number, status: string) => void} handlers.onStatusOnly mode discret : seul le statut change
  * @param {(id: number) => boolean} handlers.onDelete demande confirmation ; renvoie vrai si le cadeau est supprimé
  * @param {(gift: object) => void} handlers.onDuplicate
  */
-export function createGiftDialog({ getPeople, getParcels, onSave, onStatusOnly, onDelete, onDuplicate }) {
+export function createGiftDialog({ getPeople, getParcels, getOrders, onSave, onStatusOnly, onDelete, onDuplicate }) {
   const dialog = $('#gdlg');
   let currentId = null;
   let currentGift = null;
@@ -107,7 +109,8 @@ export function createGiftDialog({ getPeople, getParcels, onSave, onStatusOnly, 
       $('#f_name').focus();
       return;
     }
-    onSave(currentId, input, readParcelChoice());
+    const orderId = $('#f_order').value === NONE ? null : Number($('#f_order').value);
+    onSave(currentId, input, readParcelChoice(), orderId);
     dialog.close();
   });
 
@@ -140,6 +143,11 @@ export function createGiftDialog({ getPeople, getParcels, onSave, onStatusOnly, 
         ...parcels.map((p) => ({ value: p.parcel.id, label: `${p.title} (${p.count} cadeau${p.count > 1 ? 'x' : ''})` })),
       ], gift?.parcelId != null && parcels.some((p) => p.parcel.id === gift.parcelId) ? gift.parcelId : NONE);
       $('#f_parcel').closest('label').hidden = discreet;
+      fillSelect($('#f_order'), [
+        { value: NONE, label: 'Aucune commande' },
+        ...getOrders().map((o) => ({ value: o.id, label: o.label })),
+      ], gift?.orderId ?? NONE);
+      $('#f_order').closest('label').hidden = discreet;
       showParcelChoice(true);
       if (discreet) $('#f_parcelbox').hidden = true;
 
@@ -148,6 +156,95 @@ export function createGiftDialog({ getPeople, getParcels, onSave, onStatusOnly, 
       $('#gt').textContent = gift ? 'Fiche du cadeau' : draft ? 'Copie du cadeau' : 'Nouveau cadeau';
       dialog.showModal();
       if (!gift) $('#f_name').focus();
+    },
+  };
+}
+
+/* ---------------------------------------------------------------- Commande, colis, déplacement */
+
+/**
+ * @param {object} handlers
+ * @param {(id: number|null, input: {store: string, shipping: string, otherFees: string, notes: string}) => void} handlers.onSave
+ * @param {(id: number) => boolean} handlers.onDelete demande confirmation ; renvoie vrai si supprimée
+ */
+export function createOrderDialog({ onSave, onDelete }) {
+  const dialog = $('#odlg');
+  let currentId = null;
+  $('#ocx').addEventListener('click', () => dialog.close());
+  $('#odel').addEventListener('click', () => {
+    if (currentId !== null && onDelete(currentId)) dialog.close();
+  });
+  $('#ook').addEventListener('click', () => {
+    onSave(currentId, {
+      store: $('#o_store').value,
+      shipping: $('#o_ship').value,
+      otherFees: $('#o_fees').value,
+      notes: $('#o_notes').value,
+    });
+    dialog.close();
+  });
+  return {
+    /** @param {object|null} order commande à modifier, ou null pour une nouvelle */
+    open(order) {
+      currentId = order ? order.id : null;
+      $('#ot').textContent = order ? 'Modifier la commande' : 'Nouvelle commande';
+      $('#o_store').value = order?.store ?? '';
+      $('#o_ship').value = order?.shipping || '';
+      $('#o_fees').value = order?.otherFees || '';
+      $('#o_notes').value = order?.notes ?? '';
+      $('#odel').hidden = !order;
+      dialog.showModal();
+      $('#o_store').focus();
+    },
+  };
+}
+
+/** @param {{onSave: (id: number, fields: {label: string, carrier: string, number: string, eta: string}) => void}} handlers */
+export function createParcelDialog({ onSave }) {
+  const dialog = $('#kdlg');
+  let currentId = null;
+  fillSelect($('#k_carrier'), CARRIERS.map((c) => ({ value: c.key, label: c.label })));
+  $('#kcx').addEventListener('click', () => dialog.close());
+  $('#kok').addEventListener('click', () => {
+    onSave(currentId, {
+      label: $('#k_label').value,
+      carrier: $('#k_carrier').value,
+      number: $('#k_number').value,
+      eta: $('#k_eta').value,
+    });
+    dialog.close();
+  });
+  return {
+    open(parcel) {
+      currentId = parcel.id;
+      $('#k_label').value = parcel.label;
+      $('#k_carrier').value = parcel.carrier;
+      $('#k_number').value = parcel.number;
+      $('#k_eta').value = parcel.eta;
+      dialog.showModal();
+    },
+  };
+}
+
+/** « Déplacer vers… » : une liste de boutons, un par destination. */
+export function createMoveDialog({ onPick }) {
+  const dialog = $('#mdlg');
+  let giftId = null;
+  $('#mcx').addEventListener('click', () => dialog.close());
+  $('#mv_list').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-zone]');
+    if (!button) return;
+    dialog.close();
+    onPick(giftId, button.dataset.zone);
+  });
+  return {
+    /** @param {Array<{zone: string|number, label: string, here: boolean}>} targets */
+    open(id, targets) {
+      giftId = id;
+      $('#mv_list').innerHTML = targets
+        .map((t) => `<button class="btn alt" type="button" data-zone="${t.zone}"${t.here ? ' disabled' : ''}>${escapeHtml(t.label)}${t.here ? ' (ici)' : ''}</button>`)
+        .join('');
+      dialog.showModal();
     },
   };
 }

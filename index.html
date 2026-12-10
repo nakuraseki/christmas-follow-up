@@ -44,9 +44,19 @@
       <div class="big" id="tot"></div>
       <div class="bar"><div id="bbar"></div></div>
     </div>
+    <div class="box" id="feebox" hidden>
+      <small>Frais de commandes (hors budgets)</small>
+      <div class="big" id="fees"></div>
+    </div>
   </section>
   <div class="alert" id="alert" hidden></div>
 
+  <nav class="tabs" aria-label="Vues">
+    <button type="button" id="tab_g" aria-pressed="true">🎁 Cadeaux</button>
+    <button type="button" id="tab_o" aria-pressed="false">📦 Commandes</button>
+  </nav>
+
+  <div id="view_gifts">
   <div class="tools">
     <input id="q" type="search" placeholder="Rechercher une personne ou un cadeau…" aria-label="Rechercher">
     <select id="sp" aria-label="Trier les personnes"></select>
@@ -55,6 +65,12 @@
   </div>
 
   <div class="cols" id="cols"></div>
+  </div>
+
+  <div id="view_orders" hidden>
+    <div class="tools"><button class="btn" id="addo" type="button">+ Nouvelle commande</button></div>
+    <div class="orders" id="orders"></div>
+  </div>
 
   <footer class="row meta footer">
     <span id="st"></span>
@@ -78,6 +94,7 @@
     <label>Statut<select id="f_status"></select></label>
   </div>
   <label>Lien du produit<input id="f_url" type="url" placeholder="https://…"></label>
+  <label>Commande<select id="f_order"></select></label>
   <label>Colis<select id="f_parcel"></select></label>
   <div id="f_parcelbox" hidden>
     <div class="g2">
@@ -92,6 +109,39 @@
   </div>
   <label>Notes<textarea id="f_notes" rows="3"></textarea></label>
   <div class="acts"><button class="btn alt" id="gdel" type="button">Supprimer</button><button class="btn alt push" id="gdup" type="button">Dupliquer</button><button class="btn alt" id="gcx" type="button">Annuler</button><button class="btn" id="gok" type="button">Enregistrer</button></div>
+</dialog>
+
+<!-- Fiche d'une commande -->
+<dialog id="odlg">
+  <h2 id="ot">Commande</h2>
+  <label>Magasin / site<input id="o_store"></label>
+  <div class="g2">
+    <label>Frais de livraison (€)<input id="o_ship" type="number" min="0" step="0.01"></label>
+    <label>Autres frais (€)<input id="o_fees" type="number" min="0" step="0.01"></label>
+  </div>
+  <p class="hint">Les frais appartiennent à la commande : ils ne comptent dans le budget de personne.</p>
+  <label>Notes<textarea id="o_notes" rows="3"></textarea></label>
+  <div class="acts"><button class="btn alt push" id="odel" type="button">Supprimer</button><button class="btn alt" id="ocx" type="button">Annuler</button><button class="btn" id="ook" type="button">Enregistrer</button></div>
+</dialog>
+
+<!-- Fiche d'un colis (depuis l'onglet Commandes) -->
+<dialog id="kdlg">
+  <h2>Colis</h2>
+  <label>Nom (facultatif)<input id="k_label" placeholder="ex. Colis du week-end"></label>
+  <div class="g2">
+    <label>Transporteur<select id="k_carrier"></select></label>
+    <label>N° de suivi<input id="k_number"></label>
+  </div>
+  <label>Livraison estimée<input id="k_eta" type="date"></label>
+  <p class="hint">Le statut se change directement sur le colis, dans la commande.</p>
+  <div class="acts"><button class="btn alt" id="kcx" type="button">Annuler</button><button class="btn" id="kok" type="button">Enregistrer</button></div>
+</dialog>
+
+<!-- « Déplacer vers… » (surtout pour le mobile) -->
+<dialog id="mdlg">
+  <h2>Déplacer vers…</h2>
+  <div class="mvlist" id="mv_list"></div>
+  <div class="acts"><button class="btn alt" id="mcx" type="button">Annuler</button></div>
 </dialog>
 
 <!-- Fiche d'une personne -->
