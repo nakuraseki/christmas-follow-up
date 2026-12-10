@@ -128,56 +128,79 @@ try:
         page.select_option('#f_parcel', 'none'); page.click('#gok')
         check('un cadeau sorti du colis garde le colis aux autres', page.locator('.col:nth-of-type(1) .gift').count() == 2)
 
-        # --- onglet Commandes
-        check('pas de boîte de frais sans commande', page.is_hidden('#feebox'))
+        # --- onglet Commandes : Commande → Colis → Cadeaux
+        check('pas de ligne de frais sans commande', page.is_hidden('#feeline'))
         page.click('#tab_o')
-        check('onglet Commandes : vue vide', page.is_visible('#orders') and 'Aucune commande' in page.inner_text('#orders') and page.is_hidden('#cols'))
+        check('carte « Sans commande » : tous les cadeaux non rangés', page.locator('.ord.inbox .og').count() == 2)
         page.click('#addo'); page.fill('#o_store', 'Amazon'); page.fill('#o_ship', '4.9'); page.fill('#o_fees', '1'); page.click('#ook')
-        check('commande créée', 'Amazon' in page.inner_text('.ord'))
-        check('boîte « Frais de commandes » = livraison + autres', page.is_visible('#feebox') and '5,90' in page.inner_text('#fees'), page.inner_text('#fees'))
+        check('commande créée', page.locator('.ord:not(.inbox)', has_text='Amazon').count() == 1)
+        check('frais : simple ligne sous le budget (livraison + autres)', page.is_visible('#feeline') and '5,90' in page.inner_text('#feeline'), page.inner_text('#feeline'))
+        check('plus de boîte de frais', page.locator('#feebox').count() == 0)
         total_before = page.inner_text('#tot')
-        page.click('#tab_g')
-        for i in range(2):
-            page.locator('.col:nth-of-type(1) .gift').nth(i).locator('.name').click()
-            page.select_option('#f_order', index=1); page.click('#gok')
-        check('frais hors budget : le total prévu ne change pas', page.inner_text('#tot') == total_before)
-        page.click('#tab_o')
-        check('deux cadeaux dans la commande, avec la pastille de la personne',
-              page.locator('.ord .og').count() == 2 and page.locator('.ord .og .ptag', has_text='Maman').count() == 2)
-        check('pastille dans la couleur de la colonne', page.evaluate("getComputedStyle(document.querySelector('.ptag')).backgroundColor") == 'rgb(31, 78, 140)')
-        check('zone « pas encore expédié » et zone de colis', page.locator('.zone[data-zone="none"] .og').count() >= 1)
 
-        # déplacement par le bouton « Déplacer vers… »
-        page.locator('.zone[data-zone="none"] .og [data-act="mv"]').first.click()
-        check('fenêtre « Déplacer vers… » : colis, non expédié, nouveau colis', page.locator('#mv_list button').count() == 3)
-        page.locator('#mv_list button', has_text='Colis 1').click()
-        check('déplacé dans le colis (Colis 1 : 2 cadeaux)', page.locator('.zone:not([data-zone="none"]):not([data-zone="new"]) .og').count() == 2)
+        # glisser un cadeau libre vers « nouveau colis » de la commande
+        page.drag_and_drop('.ord.inbox .zone[data-zone="none"] .og >> nth=0', '.ord:not(.inbox) .zone[data-zone="new"]')
+        check('cadeau glissé : nouveau colis dans la commande', page.locator('.ord:not(.inbox) .parcel .og').count() == 1)
+        # glisser le cadeau du colis « sans commande » dans ce colis
+        page.drag_and_drop('.ord.inbox .parcel .og >> nth=0', '.ord:not(.inbox) .parcel')
+        check('colis de la commande : TOUS les cadeaux sont affichés', page.locator('.ord:not(.inbox) .parcel .og').count() == 2)
+        check('le colis « sans commande » a disparu avec son dernier cadeau', page.locator('.ord.inbox .parcel').count() == 0 and page.locator('.ord.inbox .og').count() == 0)
+        check('dans les commandes, pas de statut sur les cadeaux (le colis fait foi)', page.locator('.ord .og .pill').count() == 0)
+        check('ligne du cadeau aux couleurs de la personne', page.evaluate("getComputedStyle(document.querySelector('.ord:not(.inbox) .og')).backgroundColor") == 'rgb(31, 78, 140)')
+        check('les frais ne changent pas le total prévu', page.inner_text('#tot') == total_before)
 
-        # glisser-déposer
-        page.drag_and_drop('.zone:not([data-zone="none"]):not([data-zone="new"]) .og >> nth=0', '.zone[data-zone="none"]')
-        check('glisser-déposer vers « pas encore expédié »', page.locator('.zone[data-zone="none"] .og').count() == 1)
-        page.drag_and_drop('.zone[data-zone="none"] .og >> nth=0', '.zone[data-zone="new"]')
-        check('glisser-déposer vers « nouveau colis »', page.locator('.zone[data-zone]:not([data-zone="none"]):not([data-zone="new"])').count() == 2)
+        # « Déplacer vers… » : tous les emplacements de toutes les commandes
+        page.locator('.ord:not(.inbox) .og [data-act="mv"]').first.click()
+        check('« Déplacer vers… » propose commande et « sans commande »', page.locator('#mv_list button', has_text='Sans commande').count() >= 1 and page.locator('#mv_list button', has_text='Amazon').count() >= 3)
+        page.locator('#mv_list button', has_text='Amazon · 🛍️').click()
+        check('cadeau déplacé hors du colis, resté dans la commande', page.locator('.ord:not(.inbox) .parcel .og').count() == 1 and page.locator('.ord:not(.inbox) .zone[data-zone="none"] .og').count() == 1)
 
-        # statut d'un colis
-        parcel_sel = '.zone:not([data-zone="none"]):not([data-zone="new"]) select >> nth=0'
-        page.select_option(parcel_sel, 'expedie')
-        check('statut du colis → cadeau expédié', page.locator('.ord .og .pill', has_text='Expédié').count() == 1)
-        check('message de mise à jour', 'mis à jour' in page.inner_text('#st') or page.locator('.ord .og .pill', has_text='Expédié').count() == 1)
+        # un colis se déplace avec ses cadeaux (glisser par la poignée, ou ⇄)
+        page.drag_and_drop('.ord:not(.inbox) .grip >> nth=0', '.ord.inbox')
+        check('colis glissé vers « sans commande » avec son cadeau', page.locator('.ord.inbox .parcel .og').count() == 1)
+        page.locator('.ord.inbox [data-act="mk"]').first.click()
+        page.locator('#mv_list button', has_text='Amazon').click()
+        check('colis remis dans la commande par « Déplacer le colis vers… »', page.locator('.ord:not(.inbox) .parcel .og').count() == 1 and page.locator('.ord.inbox .parcel').count() == 0)
+
+        # colis vide dans une commande, statut du colis
+        page.click('[data-act="np"]')
+        check('colis vide créé dans la commande', page.locator('.ord:not(.inbox) .parcel').count() == 2 and 'Dépose des cadeaux ici' in page.inner_text('.ord:not(.inbox)'))
+        page.locator('.ord:not(.inbox) .parcel [data-act="ek"]').first.click()
+        page.select_option('#k_carrier', 'ups'); page.fill('#k_number', '1Z999AA10123456784'); page.fill('#k_eta', '2026-12-01'); page.click('#kok')
+        check('colis modifié : lien de suivi affiché', page.locator('.ord:not(.inbox) .parcel a[title="Suivre le colis"]').count() == 1)
+        page.locator('.ord:not(.inbox) .parcel select').first.select_option('expedie')
+        check('statut du colis → message', 'mis à jour' in page.inner_text('#st'), page.inner_text('#st'))
         page.screenshot(path=SHOTS + '/commandes.png')
+
+        # depuis la fiche d'un cadeau : commande présélectionnée, colis limités à la commande
+        page.locator('.ord:not(.inbox) .og .name').first.click()
+        check('fiche cadeau : commande présélectionnée', page.locator('#f_order option:checked').inner_text() == 'Amazon')
+        check('fiche cadeau : colis de la commande proposés', page.locator('#f_parcel option').count() >= 3)
+        page.select_option('#f_order', 'none')
+        check('changer la commande : seuls les colis sans commande restent proposés', page.locator('#f_parcel option').count() == 2)
+        page.click('#gcx')
+
+        # + Cadeau depuis la carte
+        page.locator('.ord:not(.inbox) [data-act="ng"]').click()
+        check('+ Cadeau : commande présélectionnée', page.locator('#f_order option:checked').inner_text() == 'Amazon')
+        page.fill('#f_name', 'Bougie'); page.click('#gok')
+        check('nouveau cadeau rangé dans la commande', page.locator('.ord:not(.inbox) .zone[data-zone="none"] .og', has_text='Bougie').count() == 1)
 
         # mode discret dans l'onglet
         page.click('#disb')
         txt = page.inner_text('#orders')
-        check('discret : magasin, noms et montants masqués', 'Amazon' not in txt and 'Foulard' not in txt and 'Nom du cadeau' in txt and '€' not in txt, txt[:200])
-        check('discret : pastille de la personne visible', 'Maman' in txt)
-        check('discret : frais masqués', '5,90' not in page.inner_text('#fees'))
-        check('discret : lecture seule', page.locator('.ord .og[draggable="true"]').count() == 0 and page.is_disabled('#addo') and page.locator('.zone select').first.is_disabled())
+        check('discret : magasin, noms et montants masqués', 'Amazon' not in txt and 'Foulard' not in txt and 'Bougie' not in txt and 'Nom du cadeau' in txt and '€' not in txt, txt[:200])
+        check('discret : prénom de la personne visible', 'Maman' in txt)
+        check('discret : ligne de frais masquée', page.is_hidden('#feeline'))
+        check('discret : lecture seule', page.locator('.ord .og[draggable="true"]').count() == 0 and page.is_disabled('#addo') and page.locator('.parcel select').first.is_disabled())
         page.click('#disb')
 
-        # suppression de la commande : les cadeaux restent
-        page.click('[data-act="eo"]'); page.click('#odel')
-        check('commande supprimée, plus de boîte de frais', 'Aucune commande' in page.inner_text('#orders') and page.is_hidden('#feebox'))
+        # suppression de la commande : colis et cadeaux conservés, sans commande
+        page.locator('.ord:not(.inbox) .og', has_text='Bougie').first.click()
+        page.click('#gdel')
+        page.click('.ord:not(.inbox) [data-act="eo"]'); page.click('#odel')
+        check('commande supprimée : plus de ligne de frais', page.locator('.ord:not(.inbox)').count() == 0 and page.is_hidden('#feeline'))
+        check('ses cadeaux sont dans « Sans commande »', page.locator('.ord.inbox .og').count() == 2)
         page.click('#tab_g')
         check('les cadeaux sont conservés', page.locator('.col:nth-of-type(1) .gift').count() == 2)
 

@@ -7,7 +7,8 @@
  *    (Attendu → Commandé, Expédié → Expédié, Livré → Livré). Les cadeaux emballés ne bougent jamais.
  *  - Un cadeau rattaché à un colis prend le statut du colis.
  *  - Un cadeau sorti d'un colis repasse à « Commandé » s'il était expédié ou livré (jamais s'il est emballé).
- *  - Un colis sans cadeau disparaît.
+ *  - Un colis sans cadeau disparaît, sauf s'il appartient à une commande (il attend alors ses cadeaux).
+ *  - Un cadeau dans un colis est dans la commande de ce colis (`parcel.orderId`, voir orders.js).
  *
  * Les fonctions modifient `data` et renvoient la liste des identifiants de cadeaux dont le statut a changé,
  * pour que l'écran puisse écrire « 7 cadeaux mis à jour ».
@@ -62,11 +63,16 @@ export function changeParcelStatus(data, parcelId, status) {
   return setParcelStatus(data, parcelId, status) ? syncParcelGifts(data, parcelId) : [];
 }
 
-/** Supprime les colis auxquels plus aucun cadeau n'est rattaché. */
+/** Commande d'un colis : son identifiant, ou null (pas de commande, ou commande supprimée). */
+export function orderIdOfParcel(data, parcel) {
+  return parcel.orderId != null && data.orders.some((o) => o.id === parcel.orderId) ? parcel.orderId : null;
+}
+
+/** Supprime les colis vides qui n'appartiennent à aucune commande. */
 export function pruneEmptyParcels(data) {
   const used = new Set(data.items.map((i) => i.parcelId));
   for (const parcel of data.parcels.slice()) {
-    if (!used.has(parcel.id)) removeParcel(data, parcel.id);
+    if (!used.has(parcel.id) && orderIdOfParcel(data, parcel) === null) removeParcel(data, parcel.id);
   }
 }
 
@@ -80,6 +86,7 @@ export function assignGift(data, giftId, parcelId) {
   const previous = gift.parcelId ?? null;
   const parcel = parcelId == null ? null : (findParcel(data, parcelId) ?? null);
   gift.parcelId = parcel ? parcel.id : null;
+  if (parcel) gift.orderId = orderIdOfParcel(data, parcel); // le cadeau est dans la commande de son colis
 
   let changed = false;
   if (parcel) {
@@ -110,6 +117,7 @@ export function applyParcelChoice(data, giftId, choice, makeId = newId) {
 
   if (choice.mode === 'new') {
     const parcel = addParcel(data, choice.fields, makeId);
+    parcel.orderId = data.items.find((i) => i.id === giftId)?.orderId ?? null; // le colis rejoint la commande du cadeau
     add(assignGift(data, giftId, parcel.id));
   } else if (choice.mode === 'existing' && findParcel(data, choice.parcelId)) {
     const { status, ...fields } = choice.fields;

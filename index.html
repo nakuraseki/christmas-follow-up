@@ -43,10 +43,7 @@
       <small>Total prévu / budgets</small>
       <div class="big" id="tot"></div>
       <div class="bar"><div id="bbar"></div></div>
-    </div>
-    <div class="box" id="feebox" hidden>
-      <small>Frais de commandes (hors budgets)</small>
-      <div class="big" id="fees"></div>
+      <small id="feeline" hidden></small>
     </div>
   </section>
   <div class="alert" id="alert" hidden></div>
@@ -133,13 +130,13 @@
     <label>N° de suivi<input id="k_number"></label>
   </div>
   <label>Livraison estimée<input id="k_eta" type="date"></label>
-  <p class="hint">Le statut se change directement sur le colis, dans la commande.</p>
-  <div class="acts"><button class="btn alt" id="kcx" type="button">Annuler</button><button class="btn" id="kok" type="button">Enregistrer</button></div>
+  <p class="hint">Le statut se change directement sur le colis. Supprimer le colis garde ses cadeaux dans la commande, « pas encore expédiés ».</p>
+  <div class="acts"><button class="btn alt push" id="kdel" type="button">Supprimer le colis</button><button class="btn alt" id="kcx" type="button">Annuler</button><button class="btn" id="kok" type="button">Enregistrer</button></div>
 </dialog>
 
 <!-- « Déplacer vers… » (surtout pour le mobile) -->
 <dialog id="mdlg">
-  <h2>Déplacer vers…</h2>
+  <h2 id="mv_title">Déplacer vers…</h2>
   <div class="mvlist" id="mv_list"></div>
   <div class="acts"><button class="btn alt" id="mcx" type="button">Annuler</button></div>
 </dialog>

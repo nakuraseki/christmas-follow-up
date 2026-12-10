@@ -6,13 +6,16 @@
  */
 import { AMOUNT_REVEALING_PERSON_SORTS, GIFT_SORTS, PERSON_SORTS, STATUS_TEXT } from '../config.js';
 import { addGift, advanceGift, duplicateDraft, removeGift, setGiftStatus, updateGift } from '../domain/gifts.js';
-import { addOrder, findOrder, moveGift, orderView, removeOrder, setGiftOrder, updateOrder } from '../domain/orders.js';
+import {
+  addOrder, addOrderParcel, deleteParcel, findOrder, moveGift, moveParcel, orderView, removeOrder, saveGiftLinks,
+  unorderedView, updateOrder,
+} from '../domain/orders.js';
 import { addPerson, removePerson, updatePerson } from '../domain/people.js';
 import { nextStatus } from '../domain/status.js';
 import { buildColumns, summarize } from '../domain/view.js';
 import { todayISO } from '../lib/dates.js';
 import { findParcel, parcelTitle, trackingUrl, updateParcel } from '../modules/parcels/index.js';
-import { applyParcelChoice, changeParcelStatus, giftsOf, parcelOf } from '../domain/shipping.js';
+import { changeParcelStatus, giftsOf, orderIdOfParcel, parcelOf } from '../domain/shipping.js';
 import { InvalidFileError, isCryptoAvailable, WrongPasswordError } from '../services/crypto.js';
 import { Session } from '../services/session.js';
 import { createRemote } from '../services/storage/index.js';
@@ -22,7 +25,7 @@ import { columnsHtml } from './columns.js';
 import { createConfigDialog, createGiftDialog, createMoveDialog, createOrderDialog, createParcelDialog, createPersonDialog } from './dialogs.js';
 import { $, fillSelect } from './dom.js';
 import { createEffects } from './effects.js';
-import { moveTargets, ordersHtml } from './orders.js';
+import { giftMoveTargets, ordersHtml, parcelMoveTargets, parseOrderKey } from './orders.js';
 import { renderSummary } from './summary.js';
 
 const JUST_SAVED_DELAY = 1200;
@@ -77,7 +80,7 @@ export function start() {
     });
     renderSummary(summary, { discreet });
     $('#cols').innerHTML = columnsHtml(columns, { discreet, hasPeople: data.people.length > 0 });
-    $('#orders').innerHTML = ordersHtml(data.orders.map((order) => orderView(data, order)), { people: data.people, discreet });
+    $('#orders').innerHTML = ordersHtml(orderViews(data), { people: data.people, discreet });
     effects.setAllWrapped(summary.allWrapped);
   }
 
@@ -88,6 +91,9 @@ export function start() {
     renderSaveBar();
     await saved; // …qui se termine en arrière-plan
   }
+
+  /** Tout ce que l'onglet Commandes affiche : une vue par commande, plus « sans commande ». */
+  const orderViews = (data) => ({ orders: data.orders.map((order) => orderView(data, order)), inbox: unorderedView(data) });
 
   /** Message en pied de page quand une modification a aligné d'autres cadeaux. */
   function notifyAligned(count, wording = 'mis à jour avec le colis') {
@@ -128,6 +134,7 @@ export function start() {
         parcel,
         title: parcelTitle(parcel),
         count: giftsOf(session.data, parcel.id).length,
+        orderId: orderIdOfParcel(session.data, parcel),
       })),
     getOrders: () => session.data.orders.map((o) => ({ id: o.id, label: o.store || 'Commande sans magasin' })),
     onSave: (id, input, parcelChoice, orderId) => {
@@ -136,8 +143,7 @@ export function start() {
       change((data) => {
         const gift = id ? updateGift(data, id, input) : addGift(data, input);
         giftId = gift.id;
-        setGiftOrder(data, gift.id, orderId);
-        aligned = applyParcelChoice(data, gift.id, parcelChoice);
+        aligned = saveGiftLinks(data, gift.id, orderId, parcelChoice);
       });
       // Seuls les autres cadeaux comptent : celui qu'on édite, l'utilisateur le voit déjà.
       const others = aligned.filter((changedId) => changedId !== giftId).length;
@@ -155,7 +161,7 @@ export function start() {
   const orderDialog = createOrderDialog({
     onSave: (id, input) => change((data) => (id ? updateOrder(data, id, input) : addOrder(data, input))),
     onDelete: (id) => {
-      if (!confirm('Supprimer cette commande ? Les cadeaux sont conservés (sans commande).')) return false;
+      if (!confirm('Supprimer cette commande ? Ses colis et ses cadeaux sont conservés (sans commande).')) return false;
       change((data) => removeOrder(data, id));
       return true;
     },
@@ -163,19 +169,38 @@ export function start() {
 
   const parcelDialog = createParcelDialog({
     onSave: (id, fields) => change((data) => updateParcel(data, id, fields)),
+    onDelete: (id) => {
+      if (!confirm('Supprimer ce colis ? Ses cadeaux restent dans la commande, « pas encore expédiés ».')) return false;
+      change((data) => deleteParcel(data, id));
+      return true;
+    },
   });
 
-  /** Déplace un cadeau dans sa commande (`zone` : n° de colis, 'none' ou 'new'). */
-  function moveGiftTo(giftId, zone) {
+  /** Déplace un cadeau vers une zone (`zone` : n° de colis, 'none' ou 'new') d'une commande (null : sans commande). */
+  function moveGiftTo(giftId, orderId, zone) {
     const target = zone === 'none' || zone === 'new' ? zone : Number(zone);
     let aligned = [];
     change((data) => {
-      aligned = moveGift(data, giftId, target);
+      aligned = moveGift(data, giftId, { orderId, zone: target });
     });
     notifyAligned(aligned.length, 'mis à jour');
   }
 
-  const moveDialog = createMoveDialog({ onPick: moveGiftTo });
+  /** Déplace un colis, avec ses cadeaux, vers une commande (null : sans commande). */
+  const moveParcelTo = (parcelId, orderId) => change((data) => moveParcel(data, parcelId, orderId));
+
+  // « Déplacer vers… » : on se souvient de ce qu'on déplace (un cadeau ou un colis).
+  let moving = null;
+  const moveDialog = createMoveDialog({
+    onPick: (key) => {
+      if (!moving) return;
+      if (moving.kind === 'parcel') moveParcelTo(moving.id, parseOrderKey(key));
+      else {
+        const [orderKey, zone] = key.split(':');
+        moveGiftTo(moving.id, parseOrderKey(orderKey), zone);
+      }
+    },
+  });
 
   const personDialog = createPersonDialog({
     onSave: (id, input) => change((data) => (id ? updatePerson(data, id, input) : addPerson(data, input))),
@@ -211,8 +236,7 @@ export function start() {
     const action = target.dataset.act;
     const { data } = session;
     if (action === 'tr') {
-      const gift = data.items.find((i) => i.id === id);
-      const parcel = gift && parcelOf(data, gift);
+      const parcel = findParcel(data, id);
       const url = parcel && trackingUrl(parcel.carrier, parcel.number);
       if (url) window.open(url, '_blank', 'noopener');
       return;
@@ -221,10 +245,15 @@ export function start() {
     if (action === 'eg') giftDialog.open({ gift: data.items.find((i) => i.id === id), discreet });
     else if (action === 'eo') orderDialog.open(findOrder(data, id));
     else if (action === 'ek') parcelDialog.open(findParcel(data, id));
+    else if (action === 'np') change((d) => addOrderParcel(d, id));
+    else if (action === 'ng') giftDialog.open({ orderId: id, discreet });
     else if (action === 'mv') {
       const gift = data.items.find((i) => i.id === id);
-      const order = gift && findOrder(data, gift.orderId);
-      if (order) moveDialog.open(id, moveTargets(orderView(data, order), gift));
+      moving = { kind: 'gift', id };
+      if (gift) moveDialog.open('Déplacer le cadeau vers…', giftMoveTargets(orderViews(data), gift));
+    } else if (action === 'mk') {
+      moving = { kind: 'parcel', id };
+      moveDialog.open('Déplacer le colis vers…', parcelMoveTargets(orderViews(data), id));
     }
   });
 
@@ -238,39 +267,47 @@ export function start() {
     notifyAligned(aligned.length);
   });
 
-  // Glisser-déposer : un cadeau ne peut aller que dans une zone de sa propre commande.
-  let dragged = null;
+  // Glisser-déposer : un cadeau va dans n'importe quelle zone (colis, « pas encore expédié », « nouveau colis »),
+  // un colis (par sa poignée ⠿) va dans n'importe quelle commande, avec ses cadeaux.
+  let dragged = null; // { kind: 'gift' | 'parcel', id }
   $('#orders').addEventListener('dragstart', (event) => {
+    const grip = event.target.closest?.('.grip');
     const row = event.target.closest?.('.og');
-    if (!row || discreet) return event.preventDefault();
-    dragged = { id: Number(row.dataset.id), order: row.closest('.ord').dataset.order };
+    if (discreet || (!grip && !row)) return event.preventDefault();
+    if (grip) {
+      const box = grip.closest('.parcel');
+      dragged = { kind: 'parcel', id: Number(box.dataset.parcel) };
+      event.dataTransfer.setDragImage(box, 20, 20);
+    } else {
+      dragged = { kind: 'gift', id: Number(row.dataset.id) };
+      row.classList.add('dragging');
+    }
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', String(dragged.id));
-    row.classList.add('dragging');
   });
-  $('#orders').addEventListener('dragend', () => {
+  const clearDrag = () => {
     dragged = null;
-    document.querySelectorAll('.dragging,.zone.over').forEach((el) => el.classList.remove('dragging', 'over'));
-  });
-  const dropZone = (event) => {
-    const zone = event.target.closest?.('.zone');
-    return zone && dragged && zone.dataset.order === dragged.order ? zone : null;
+    document.querySelectorAll('.dragging,.over').forEach((el) => el.classList.remove('dragging', 'over'));
   };
+  $('#orders').addEventListener('dragend', clearDrag);
+  /** Élément survolé qui accepte ce qu'on glisse : une zone pour un cadeau, une carte de commande pour un colis. */
+  const dropTarget = (event) => event.target.closest?.(dragged?.kind === 'parcel' ? '.ord' : '.zone');
   $('#orders').addEventListener('dragover', (event) => {
-    const zone = dropZone(event);
-    if (!zone) return;
+    const target = dragged && dropTarget(event);
+    if (!target) return;
     event.preventDefault();
-    document.querySelectorAll('.zone.over').forEach((el) => el !== zone && el.classList.remove('over'));
-    zone.classList.add('over');
+    document.querySelectorAll('.over').forEach((el) => el !== target && el.classList.remove('over'));
+    target.classList.add('over');
   });
   $('#orders').addEventListener('drop', (event) => {
-    const zone = dropZone(event);
-    if (!zone) return;
+    const target = dragged && dropTarget(event);
+    if (!target) return;
     event.preventDefault();
-    const giftId = dragged.id;
-    dragged = null;
-    document.querySelectorAll('.zone.over').forEach((el) => el.classList.remove('over'));
-    moveGiftTo(giftId, zone.dataset.zone);
+    const item = dragged;
+    clearDrag();
+    const orderId = parseOrderKey(target.dataset.order);
+    if (item.kind === 'parcel') moveParcelTo(item.id, orderId);
+    else moveGiftTo(item.id, orderId, target.dataset.zone);
   });
 
   /* ---------- clics dans les colonnes ---------- */

@@ -23,8 +23,9 @@ export function renderSummary(summary, { discreet }) {
   $('#bbar').style.width = `${summary.budgetRatio * 100}%`;
   $('#bbar').className = summary.overBudget && !discreet ? 'over' : '';
 
-  $('#feebox').hidden = !summary.hasOrders;
-  $('#fees').textContent = discreet ? 'Frais' : formatEuro(summary.fees);
+  // Frais de commandes : une simple ligne sous le budget (jamais ajoutés au total ni aux budgets).
+  $('#feeline').hidden = !summary.hasOrders || discreet;
+  $('#feeline').textContent = `+ ${formatEuro(summary.fees)} de frais de commandes (hors budgets)`;
 
   const late = summary.lateItems;
   $('#alert').hidden = !late.length;

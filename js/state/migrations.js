@@ -89,6 +89,18 @@ const MIGRATIONS = {
     data.schema = 3;
     return data;
   },
+
+  // 3 → 4 : un colis appartient à une commande (`parcel.orderId`). Rien à deviner pour la plupart des données :
+  // on reprend la commande du premier cadeau du colis qui en a une, et tous ses cadeaux la suivent.
+  3: (data) => {
+    for (const parcel of data.parcels) {
+      const gifts = data.items.filter((i) => i.parcelId === parcel.id);
+      parcel.orderId = gifts.find((g) => g.orderId != null)?.orderId ?? null;
+      for (const gift of gifts) gift.orderId = parcel.orderId;
+    }
+    data.schema = 4;
+    return data;
+  },
 };
 
 /**

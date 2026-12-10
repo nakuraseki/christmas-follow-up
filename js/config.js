@@ -9,7 +9,7 @@
 export const DATA_FILE = 'data.enc.json';
 
 /** Version du format des données (voir state/migrations.js). */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 /** Clés utilisées dans le localStorage. Ne pas les renommer : elles contiennent déjà tes données. */
 export const STORAGE_KEYS = {

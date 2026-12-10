@@ -1,59 +1,74 @@
 /**
- * Onglet « Commandes » : une carte par commande, avec ses cadeaux répartis par colis (génération du HTML).
+ * Onglet « Commandes » : Commande → Colis → Cadeaux (génération du HTML).
+ *
+ * Une carte par commande, plus une carte « Sans commande » qui contient tout ce qui n'est rangé nulle part
+ * (colis sans commande, cadeaux sans commande ni colis) : tout se range ensuite en glisser-déposer.
+ * Dans cet onglet, le statut du colis fait foi : les cadeaux n'affichent pas leur statut.
  *
  * Toute donnée saisie par l'utilisateur passe par escapeHtml().
  * En mode discret : magasin, montants, noms de cadeaux et numéros de colis sont remplacés par des indications ;
- * la pastille de la personne reste visible ; tout est en lecture seule.
+ * le prénom de la personne et sa couleur restent visibles ; tout est en lecture seule.
  */
 import { ZONE } from '../domain/orders.js';
-import { isWrapped, statusLabel } from '../domain/status.js';
+import { isWrapped } from '../domain/status.js';
 import { isThemed, resolveTheme } from '../domain/theme.js';
 import { escapeHtml, formatEuro, formatShortDate } from '../lib/format.js';
-import { PARCEL_STATUSES, trackingUrl } from '../modules/parcels/index.js';
+import { PARCEL_STATUSES, parcelTitle, trackingUrl } from '../modules/parcels/index.js';
 
 const plural = (n) => `${n} cadeau${n > 1 ? 'x' : ''}`;
 
-/** Pastille au nom de la personne, dans la couleur de sa colonne. */
-function personTag(person) {
-  if (!person) return '';
-  const style = isThemed(person) ? ` style="--cbg:${resolveTheme(person).bg};--cfg:${resolveTheme(person).fg}"` : '';
-  return `<span class="ptag"${style}>${escapeHtml(person.name)}</span>`;
-}
+/** Identifiant de commande dans le HTML : 'null' pour « sans commande ». */
+const orderKey = (orderId) => String(orderId ?? 'null');
+export const parseOrderKey = (key) => (key === 'null' ? null : Number(key));
 
-/** Ligne d'un cadeau dans une commande. */
+const STATUS_ICON = { attendu: '⏳', expedie: '🚚', livre: '🏠' };
+
+/** Ligne d'un cadeau : toute la ligne est aux couleurs de la personne, comme dans sa colonne. */
 function giftRow(gift, people, discreet) {
   const person = people.find((p) => p.id === gift.pid);
+  const style = person && isThemed(person) ? ` style="--cbg:${resolveTheme(person).bg};--cfg:${resolveTheme(person).fg}"` : '';
   const name = discreet ? '<span class="name ph">🎁 Nom du cadeau</span>' : `<span class="name">${escapeHtml(gift.name)}</span>`;
-  const price = discreet ? '<span class="price ph">Prix</span>' : `<span class="price">${gift.price ? formatEuro(gift.price) : ''}</span>`;
-  const dragging = discreet ? '' : ' draggable="true"';
-  return `<div class="og${isWrapped(gift) ? ' done' : ''}"${dragging} data-act="eg" data-id="${gift.id}">
-    <span>${name} ${personTag(person)}</span>
-    <span class="right">${price}<span class="pill">${statusLabel(gift.status)}</span>
-      <button class="ic" data-act="mv" data-id="${gift.id}" title="Déplacer vers…"${discreet ? ' disabled' : ''}>⇄</button></span>
+  const price = discreet ? '<span class="price ph">Prix</span>' : gift.price ? `<span class="price">${formatEuro(gift.price)}</span>` : '';
+  return `<div class="og${isThemed(person ?? {}) ? ' themed' : ''}${isWrapped(gift) ? ' done' : ''}"${style}${discreet ? '' : ' draggable="true"'} data-act="eg" data-id="${gift.id}">
+    <span>${name}<small class="who">${person ? escapeHtml(person.name) : ''}</small></span>
+    <span class="right">${price}<button class="ic" data-act="mv" data-id="${gift.id}" title="Déplacer vers…"${discreet ? ' disabled' : ''}>⇄</button></span>
   </div>`;
 }
 
-/** Zone d'un colis (en-tête avec statut et suivi + cadeaux). */
-function parcelZone({ parcel, gifts }, index, order, people, discreet) {
+/** Un colis : une boîte en carton avec son étiquette (statut, suivi) et ses cadeaux. */
+function parcelBox({ parcel, gifts }, index, orderId, people, discreet) {
   const tracking = trackingUrl(parcel.carrier, parcel.number);
-  const detail = [parcel.label, parcel.carrier && parcel.number ? `${parcel.carrier.toUpperCase()} ${parcel.number}` : parcel.number]
-    .filter(Boolean)
-    .join(' · ');
+  const detail = discreet ? '' : parcelTitle(parcel) === 'Colis sans numéro' ? '' : parcelTitle(parcel);
   const options = PARCEL_STATUSES.map(
     (s) => `<option value="${s.key}"${s.key === parcel.status ? ' selected' : ''}>${s.label}</option>`,
   ).join('');
   const link = !tracking ? '' : discreet
-    ? `<button class="ic" data-act="tr" data-id="${gifts[0].id}" title="Suivre le colis">🔗</button>`
+    ? `<button class="ic" data-act="tr" data-id="${parcel.id}" title="Suivre le colis">🔗</button>`
     : `<a href="${escapeHtml(tracking)}" target="_blank" rel="noopener" title="Suivre le colis">🔗</a>`;
   const eta = parcel.eta && !discreet ? `<span class="meta">${formatShortDate(parcel.eta)}</span>` : '';
-  return `<div class="zone" data-zone="${parcel.id}" data-order="${order.id}">
-    <div class="zh"><span>📦 Colis ${index + 1}</span>
-      ${detail && !discreet ? `<span class="meta">${escapeHtml(detail)}</span>` : ''}${eta}
-      <select data-act="ps" data-id="${parcel.id}" aria-label="Statut du colis"${discreet ? ' disabled' : ''}>${options}</select>
-      ${link}<button class="ic" data-act="ek" data-id="${parcel.id}" title="Modifier le colis"${discreet ? ' disabled' : ''}>✏️</button></div>
-    ${gifts.map((g) => giftRow(g, people, discreet)).join('')}
+  const dis = discreet ? ' disabled' : '';
+  return `<div class="zone parcel st-${parcel.status}" data-zone="${parcel.id}" data-order="${orderKey(orderId)}" data-parcel="${parcel.id}">
+    <div class="zh">
+      <span class="grip" title="Glisser le colis vers une autre commande"${discreet ? '' : ' draggable="true"'}>⠿</span>
+      <span class="plabel">${STATUS_ICON[parcel.status]} Colis ${index + 1}${detail ? ` <small>${escapeHtml(detail)}</small>` : ''}</span>${eta}
+      <select data-act="ps" data-id="${parcel.id}" aria-label="Statut du colis"${dis}>${options}</select>
+      ${link}<button class="ic" data-act="mk" data-id="${parcel.id}" title="Déplacer le colis vers…"${dis}>⇄</button>
+      <button class="ic" data-act="ek" data-id="${parcel.id}" title="Modifier le colis"${dis}>✏️</button>
+    </div>
+    ${gifts.map((g) => giftRow(g, people, discreet)).join('') || '<span class="meta empty-parcel">Dépose des cadeaux ici</span>'}
   </div>`;
 }
+
+/** Zone des cadeaux pas encore dans un colis. */
+function looseZone(gifts, orderId, label, people, discreet) {
+  return `<div class="zone" data-zone="${ZONE.unshipped}" data-order="${orderKey(orderId)}">
+    <div class="zh"><span>${label}</span></div>
+    ${gifts.map((g) => giftRow(g, people, discreet)).join('') || '<span class="meta">Aucun cadeau</span>'}
+  </div>`;
+}
+
+const newParcelZone = (orderId) =>
+  `<div class="zone new" data-zone="${ZONE.newParcel}" data-order="${orderKey(orderId)}">＋ Déposer ici pour créer un colis</div>`;
 
 /** Carte d'une commande. */
 function orderCard(view, people, discreet) {
@@ -64,38 +79,79 @@ function orderCard(view, people, discreet) {
     ? '<span class="price ph">Montants</span>'
     : `<span class="price">${formatEuro(giftTotal)}</span> <span class="meta">+ ${formatEuro(fees)} de frais</span>`;
   const notes = order.notes && !discreet ? `<div class="meta">${escapeHtml(order.notes)}</div>` : '';
-  const unshippedGifts = unshipped.map((g) => giftRow(g, people, discreet)).join('');
   return `<section class="ord" data-order="${order.id}">
     <div class="row"><h3 class="${discreet ? 'ph' : ''}">${title}</h3>
       <button class="ic" data-act="eo" data-id="${order.id}" title="Modifier la commande"${dis}>✏️</button></div>
     <div class="row"><span class="meta">${plural(gifts.length)}</span><span>${amounts}</span></div>
     ${notes}
-    ${parcels.map((zone, i) => parcelZone(zone, i, order, people, discreet)).join('')}
-    <div class="zone" data-zone="${ZONE.unshipped}" data-order="${order.id}">
-      <div class="zh"><span>🛍️ Pas encore expédié</span></div>
-      ${unshippedGifts || '<span class="meta">Aucun cadeau</span>'}
+    ${parcels.map((zone, i) => parcelBox(zone, i, order.id, people, discreet)).join('')}
+    ${looseZone(unshipped, order.id, '🛍️ Pas encore expédié', people, discreet)}
+    ${newParcelZone(order.id)}
+    <div class="row cardacts">
+      <button class="btn alt" data-act="np" data-id="${order.id}"${dis}>+ Colis vide</button>
+      <button class="btn alt" data-act="ng" data-id="${order.id}"${dis}>+ Cadeau</button>
     </div>
-    <div class="zone new" data-zone="${ZONE.newParcel}" data-order="${order.id}">＋ Déposer ici pour créer un colis</div>
+  </section>`;
+}
+
+/** Carte « Sans commande » : tout ce qui n'est rangé nulle part. */
+function inboxCard({ parcels, loose }, people, discreet) {
+  return `<section class="ord inbox" data-order="null">
+    <div class="row"><h3>📥 Sans commande</h3><span class="meta">Glisse les cadeaux et colis vers une commande</span></div>
+    ${parcels.map((zone, i) => parcelBox(zone, i, null, people, discreet)).join('')}
+    ${looseZone(loose, null, '🎁 Cadeaux sans colis', people, discreet)}
+    ${newParcelZone(null)}
   </section>`;
 }
 
 /**
  * HTML de l'onglet.
- * @param {Array<ReturnType<import('../domain/orders.js').orderView>>} views
+ * @param {{orders: Array<ReturnType<import('../domain/orders.js').orderView>>,
+ *          inbox: ReturnType<import('../domain/orders.js').unorderedView>}} views
  */
-export function ordersHtml(views, { people, discreet }) {
-  if (!views.length) return '<div class="empty">Aucune commande. Crée-en une, puis rattache-y tes cadeaux depuis leur fiche 📦</div>';
-  return views.map((view) => orderCard(view, people, discreet)).join('');
+export function ordersHtml({ orders, inbox }, { people, discreet }) {
+  const inboxHasContent = inbox.parcels.length > 0 || inbox.loose.length > 0;
+  if (!orders.length && !inboxHasContent) return '<div class="empty">Aucune commande. Crée-en une, puis range-y tes cadeaux et tes colis 📦</div>';
+  return [inboxHasContent || orders.length ? inboxCard(inbox, people, discreet) : '', ...orders.map((v) => orderCard(v, people, discreet))].join('');
 }
 
-/** Destinations proposées par « Déplacer vers… » pour un cadeau d'une commande. */
-export function moveTargets(view, gift) {
-  const targets = view.parcels.map(({ parcel }, i) => ({
-    zone: parcel.id,
-    label: `📦 Colis ${i + 1}${parcel.number ? ` (${parcel.number})` : ''} · ${PARCEL_STATUSES.find((s) => s.key === parcel.status).label}`,
-    here: gift.parcelId === parcel.id,
+/**
+ * Destinations de « Déplacer vers… » pour un cadeau : toutes les commandes (colis, pas encore expédié,
+ * nouveau colis) et « Sans commande ». La clé est `<commande>:<zone>`.
+ */
+export function giftMoveTargets(views, gift) {
+  const targets = [];
+  const add = (orderId, name, parcels, hasLoose) => {
+    const prefix = `${name} · `;
+    parcels.forEach(({ parcel }, i) => {
+      targets.push({
+        key: `${orderKey(orderId)}:${parcel.id}`,
+        label: `${prefix}📦 Colis ${i + 1}${parcel.number ? ` (${parcel.number})` : ''}`,
+        here: gift.parcelId === parcel.id,
+      });
+    });
+    targets.push({
+      key: `${orderKey(orderId)}:${ZONE.unshipped}`,
+      label: `${prefix}${orderId === null ? '🎁 sans colis' : '🛍️ pas encore expédié'}`,
+      here: hasLoose && gift.parcelId == null,
+    });
+    targets.push({ key: `${orderKey(orderId)}:${ZONE.newParcel}`, label: `${prefix}＋ nouveau colis`, here: false });
+  };
+  for (const view of views.orders) {
+    const here = view.gifts.some((g) => g.id === gift.id);
+    add(view.order.id, view.order.store || 'Commande sans magasin', view.parcels, here);
+  }
+  add(null, 'Sans commande', views.inbox.parcels, views.inbox.loose.some((g) => g.id === gift.id));
+  return targets;
+}
+
+/** Destinations de « Déplacer le colis vers… » : toutes les commandes et « Sans commande ». */
+export function parcelMoveTargets(views, parcelId) {
+  const targets = views.orders.map((v) => ({
+    key: orderKey(v.order.id),
+    label: `🛒 ${v.order.store || 'Commande sans magasin'}`,
+    here: v.parcels.some((z) => z.parcel.id === parcelId),
   }));
-  targets.push({ zone: ZONE.unshipped, label: '🛍️ Pas encore expédié', here: !view.parcels.some((z) => z.parcel.id === gift.parcelId) });
-  targets.push({ zone: ZONE.newParcel, label: '＋ Nouveau colis', here: false });
+  targets.push({ key: 'null', label: '📥 Sans commande', here: views.inbox.parcels.some((z) => z.parcel.id === parcelId) });
   return targets;
 }

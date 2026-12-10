@@ -4,7 +4,7 @@ import { decrypt, encrypt, InvalidFileError, WrongPasswordError } from '../js/se
 import { legacyDecrypt, legacyEncrypt } from './helpers/legacy-crypto.js';
 
 const PASSWORD = 'mot-de-passe-de-test'; // faux mot de passe, propre aux tests
-const SAMPLE = { schema: 3, people: [{ id: 1, name: 'Maman é€', budget: 50 }], items: [] };
+const SAMPLE = { schema: 4, people: [{ id: 1, name: 'Maman é€', budget: 50 }], items: [] };
 
 test('chiffrer puis déchiffrer redonne exactement les données', async () => {
   const text = await encrypt(SAMPLE, PASSWORD);

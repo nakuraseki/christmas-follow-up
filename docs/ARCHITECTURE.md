@@ -48,21 +48,24 @@ qu'avec la copie chiffrée qui le contient, pour qu'une page fermée au mauvais 
 | `js/domain/shipping.js` | Règles qui relient cadeaux et colis (propagation des statuts, retards, colis vides). |
 | `js/modules/parcels/` | Colis : modèle, statuts, transporteurs, liens de suivi. Indépendant du reste (voir plus bas). |
 
-## Format des données (version 3)
+## Format des données (version 4)
 
 ```json
 {
-  "schema": 3,
+  "schema": 4,
   "people":  [{ "id": 1, "name": "Maman", "budget": 100, "bg": "bleu", "fg": "auto" }],
   "items":   [{ "id": 2, "pid": 1, "name": "Foulard", "price": 35, "store": "", "url": "",
-                "status": "commande", "notes": "", "parcelId": 3, "orderId": null }],
-  "parcels": [{ "id": 3, "label": "", "carrier": "ups", "number": "1Z…", "eta": "2026-12-20", "status": "attendu" }],
-  "orders":  []
+                "status": "commande", "notes": "", "parcelId": 3, "orderId": 4 }],
+  "parcels": [{ "id": 3, "label": "", "carrier": "ups", "number": "1Z…", "eta": "2026-12-20", "status": "attendu", "orderId": 4 }],
+  "orders":  [{ "id": 4, "store": "Amazon", "shipping": 4.9, "otherFees": 1, "notes": "" }]
 }
 ```
 
-Un cadeau appartient à au plus un colis et au plus une commande. Le suivi (transporteur, numéro, date estimée) vit dans le colis,
-jamais dans le cadeau. Une commande : `{ id, store, shipping, otherFees, notes }`.
+Le modèle est **Commande → Colis → Cadeaux**. Un colis appartient à au plus une commande (`parcel.orderId`),
+un cadeau à au plus un colis (`gift.parcelId`) et à au plus une commande (`gift.orderId`).
+Règle de cohérence : un cadeau qui est dans un colis est dans la commande de ce colis. Un cadeau peut aussi être
+dans une commande sans colis (« pas encore expédié »), ou dans aucune commande.
+Le suivi (transporteur, numéro, date estimée) vit dans le colis, jamais dans le cadeau.
 
 ## Cadeaux et colis : les règles (`domain/shipping.js`)
 
@@ -70,10 +73,11 @@ jamais dans le cadeau. Une commande : `{ id, store, shipping, otherFees, notes }
 - Un cadeau **emballé** n'est jamais modifié.
 - Un cadeau rattaché à un colis prend le statut du colis ; sorti d'un colis, il repasse à Commandé s'il était expédié ou livré.
 - Le statut d'un cadeau reste modifiable à la main ; le prochain changement de statut du colis réaligne tout.
-- Un colis sans cadeau est supprimé automatiquement.
+- Un colis sans cadeau est supprimé automatiquement, sauf s'il appartient à une commande (il attend alors ses cadeaux).
 - Retard : cadeau commandé ou expédié dont le colis a dépassé sa date estimée sans être livré.
 
-Le module colis ne connaît pas les cadeaux : `setParcelStatus()` renvoie `{id, from, to}` et c'est `shipping.js`
+Le module colis ne connaît ni les cadeaux ni les commandes (il conserve simplement les champs en plus comme `orderId`) :
+`setParcelStatus()` renvoie `{id, from, to}` et c'est `shipping.js`
 qui en tire les conséquences. Chaque fonction de `shipping.js` renvoie les identifiants des cadeaux modifiés
 (pour afficher « N cadeaux mis à jour »).
 
@@ -99,12 +103,17 @@ Le serveur ne voit alors que des blocs chiffrés.
 ## Commandes (`domain/orders.js`)
 
 - Les frais (livraison + autres) appartiennent à la commande : jamais dans le budget d'une personne, jamais répartis.
-  Ils s'affichent dans la carte de la commande et dans la boîte « Frais de commandes » du résumé.
-- Une carte de commande montre ses cadeaux par colis, plus « Pas encore expédié ». Un colis apparaît dans chaque commande
-  dont il contient un cadeau (avec seulement les cadeaux de cette commande).
-- Déplacer un cadeau (glisser-déposer ou « Déplacer vers… ») = `moveGift()` : mêmes règles de statut que dans la fiche cadeau.
-  Un cadeau ne se déplace que dans sa propre commande. Il n'existe pas de colis vide : la zone « Nouveau colis » en crée un à la volée.
-- Supprimer une commande conserve ses cadeaux. En mode discret, l'onglet est en lecture seule.
+  Ils s'affichent dans la carte de la commande et, en une ligne, sous le budget du résumé.
+- L'onglet montre une carte par commande (ses colis, avec **tous** leurs cadeaux, plus « pas encore expédié »),
+  et une carte « Sans commande » qui contient les colis sans commande et tous les cadeaux sans commande ni colis.
+- Tout se range en glisser-déposer : un cadeau vers n'importe quelle zone, un colis (par sa poignée ⠿) vers n'importe quelle
+  commande avec ses cadeaux. Sur mobile, les boutons ⇄ ouvrent « Déplacer vers… ». Fonctions : `moveGift()`, `moveParcel()`.
+- Dans cet onglet, le statut du colis fait foi : les cadeaux n'affichent pas le leur.
+- Un colis vide reste dans sa commande (`addOrderParcel`) ; sans commande il disparaît.
+- Supprimer une commande conserve ses colis et ses cadeaux (sans commande). Supprimer un colis (`deleteParcel`) garde
+  ses cadeaux dans la commande, « pas encore expédiés ».
+- La fiche d'un cadeau choisit d'abord la commande ; les colis proposés sont ceux de cette commande (`saveGiftLinks`).
+- En mode discret, l'onglet est en lecture seule.
 
 ## Le module colis est indépendant
 

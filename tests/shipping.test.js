@@ -164,3 +164,15 @@ test('retard via le colis', () => {
   changeParcelStatus(data, parcelId, 'livre');
   assert.ok(!isGiftLate(data, gifts[0], '2026-12-10'));
 });
+
+test('colis vide : conservé s’il appartient à une commande, supprimé sinon', () => {
+  const { data, parcelId } = withParcel([]);
+  pruneEmptyParcels(data);
+  assert.equal(data.parcels.length, 0, 'sans commande, supprimé');
+  const again = withParcel([]);
+  again.data.orders.push({ id: 7, store: 'X', shipping: 0, otherFees: 0, notes: '' });
+  again.data.parcels[0].orderId = 7;
+  pruneEmptyParcels(again.data);
+  assert.equal(again.data.parcels.length, 1, 'dans une commande, conservé');
+  assert.ok(parcelId);
+});

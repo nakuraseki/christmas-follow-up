@@ -11,7 +11,7 @@ import { stableStringify } from '../js/lib/canonical.js';
 import { THEME_BACKGROUNDS } from '../js/config.js';
 
 const TODAY = '2026-12-10';
-const fresh = () => ({ schema: 3, people: [], items: [], parcels: [], orders: [] });
+const fresh = () => ({ schema: 4, people: [], items: [], parcels: [], orders: [] });
 const ids = () => {
   let n = 0;
   return () => ++n;

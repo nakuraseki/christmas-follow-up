@@ -114,3 +114,20 @@ test('des tableaux manquants sont recréés', () => {
   assert.deepEqual(result.people, []);
   assert.deepEqual(result.items, []);
 });
+
+test('v3 → v4 : le colis reprend la commande de ses cadeaux, tous s’alignent', () => {
+  const v3 = {
+    schema: 3, people: [{ id: 1, name: 'P', budget: 0 }],
+    items: [
+      { id: 10, pid: 1, name: 'a', parcelId: 5, orderId: null },
+      { id: 11, pid: 1, name: 'b', parcelId: 5, orderId: 77 },
+      { id: 12, pid: 1, name: 'c', parcelId: null, orderId: 77 },
+    ],
+    parcels: [{ id: 5, label: '', carrier: '', number: '1', eta: '', status: 'attendu' }, { id: 6, label: '', carrier: '', number: '2', eta: '', status: 'attendu' }],
+    orders: [{ id: 77, store: 'X', shipping: 0, otherFees: 0, notes: '' }],
+  };
+  const r = migrate(v3);
+  assert.equal(r.schema, 4);
+  assert.deepEqual(r.parcels.map((p) => p.orderId), [77, null]);
+  assert.deepEqual(r.items.map((i) => i.orderId), [77, 77, 77]);
+});
