@@ -65,8 +65,18 @@
   </div>
 
   <div id="view_orders" hidden>
-    <div class="tools"><button class="btn" id="addo" type="button">+ Nouvelle commande</button></div>
-    <div class="orders" id="orders"></div>
+    <div class="tools">
+      <button class="btn" id="addo" type="button">+ Nouvelle commande</button>
+      <button class="btn alt" id="tdr" type="button" aria-expanded="false">📥 Sans commande</button>
+    </div>
+    <div id="ordarea">
+      <div class="orders" id="orders"></div>
+      <aside id="drawer" hidden aria-label="Sans commande">
+        <div class="row"><h3>📥 Sans commande</h3><button class="ic" id="drx" type="button" title="Fermer">✖</button></div>
+        <label class="inline"><input type="checkbox" id="dr_ideas"> Afficher aussi idées et « à acheter »</label>
+        <div id="drawer_body"></div>
+      </aside>
+    </div>
   </div>
 
   <footer class="row meta footer">
@@ -124,7 +134,7 @@
 <!-- Fiche d'un colis (depuis l'onglet Commandes) -->
 <dialog id="kdlg">
   <h2>Colis</h2>
-  <label>Nom (facultatif)<input id="k_label" placeholder="ex. Colis du week-end"></label>
+  <label>Nom du colis (facultatif)<input id="k_label" placeholder="ex. Colis du week-end (remplace « Colis 1 »)"></label>
   <div class="g2">
     <label>Transporteur<select id="k_carrier"></select></label>
     <label>N° de suivi<input id="k_number"></label>

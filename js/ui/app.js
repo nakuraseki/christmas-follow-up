@@ -25,7 +25,7 @@ import { columnsHtml } from './columns.js';
 import { createConfigDialog, createGiftDialog, createMoveDialog, createOrderDialog, createParcelDialog, createPersonDialog } from './dialogs.js';
 import { $, fillSelect } from './dom.js';
 import { createEffects } from './effects.js';
-import { giftMoveTargets, ordersHtml, parcelMoveTargets, parseOrderKey } from './orders.js';
+import { drawerHtml, giftMoveTargets, inboxCount, ordersHtml, parcelMoveTargets, parseOrderKey, visibleInbox } from './orders.js';
 import { renderSummary } from './summary.js';
 
 const JUST_SAVED_DELAY = 1200;
@@ -80,7 +80,11 @@ export function start() {
     });
     renderSummary(summary, { discreet });
     $('#cols').innerHTML = columnsHtml(columns, { discreet, hasPeople: data.people.length > 0 });
-    $('#orders').innerHTML = ordersHtml(orderViews(data), { people: data.people, discreet });
+    const views = orderViews(data);
+    $('#orders').innerHTML = ordersHtml(views, { people: data.people, discreet });
+    const inbox = visibleInbox(views.inbox, $('#dr_ideas').checked);
+    $('#drawer_body').innerHTML = drawerHtml(inbox, { people: data.people, discreet });
+    $('#tdr').textContent = `📥 Sans commande (${inboxCount(inbox)})`;
     effects.setAllWrapped(summary.allWrapped);
   }
 
@@ -228,7 +232,17 @@ export function start() {
 
   $('#addo').addEventListener('click', () => orderDialog.open(null));
 
-  $('#orders').addEventListener('click', (event) => {
+  // Tiroir « Sans commande » : ouvert à côté des commandes pour y glisser-déposer (ou ⇄ sur mobile).
+  function setDrawer(open) {
+    $('#drawer').hidden = !open;
+    $('#view_orders').classList.toggle('drawer-open', open);
+    $('#tdr').setAttribute('aria-expanded', String(open));
+  }
+  $('#tdr').addEventListener('click', () => setDrawer($('#drawer').hidden));
+  $('#drx').addEventListener('click', () => setDrawer(false));
+  $('#dr_ideas').addEventListener('change', render);
+
+  $('#ordarea').addEventListener('click', (event) => {
     if (event.target.closest('a') || event.target.closest('select')) return;
     const target = event.target.closest('[data-act]');
     if (!target || !session) return;
@@ -246,7 +260,6 @@ export function start() {
     else if (action === 'eo') orderDialog.open(findOrder(data, id));
     else if (action === 'ek') parcelDialog.open(findParcel(data, id));
     else if (action === 'np') change((d) => addOrderParcel(d, id));
-    else if (action === 'ng') giftDialog.open({ orderId: id, discreet });
     else if (action === 'mv') {
       const gift = data.items.find((i) => i.id === id);
       moving = { kind: 'gift', id };
@@ -257,7 +270,7 @@ export function start() {
     }
   });
 
-  $('#orders').addEventListener('change', (event) => {
+  $('#ordarea').addEventListener('change', (event) => {
     const select = event.target.closest('select[data-act="ps"]');
     if (!select || !session || discreet) return;
     let aligned = [];
@@ -270,7 +283,7 @@ export function start() {
   // Glisser-déposer : un cadeau va dans n'importe quelle zone (colis, « pas encore expédié », « nouveau colis »),
   // un colis (par sa poignée ⠿) va dans n'importe quelle commande, avec ses cadeaux.
   let dragged = null; // { kind: 'gift' | 'parcel', id }
-  $('#orders').addEventListener('dragstart', (event) => {
+  $('#ordarea').addEventListener('dragstart', (event) => {
     const grip = event.target.closest?.('.grip');
     const row = event.target.closest?.('.og');
     if (discreet || (!grip && !row)) return event.preventDefault();
@@ -289,17 +302,17 @@ export function start() {
     dragged = null;
     document.querySelectorAll('.dragging,.over').forEach((el) => el.classList.remove('dragging', 'over'));
   };
-  $('#orders').addEventListener('dragend', clearDrag);
+  $('#ordarea').addEventListener('dragend', clearDrag);
   /** Élément survolé qui accepte ce qu'on glisse : une zone pour un cadeau, une carte de commande pour un colis. */
   const dropTarget = (event) => event.target.closest?.(dragged?.kind === 'parcel' ? '.ord' : '.zone');
-  $('#orders').addEventListener('dragover', (event) => {
+  $('#ordarea').addEventListener('dragover', (event) => {
     const target = dragged && dropTarget(event);
     if (!target) return;
     event.preventDefault();
     document.querySelectorAll('.over').forEach((el) => el !== target && el.classList.remove('over'));
     target.classList.add('over');
   });
-  $('#orders').addEventListener('drop', (event) => {
+  $('#ordarea').addEventListener('drop', (event) => {
     const target = dragged && dropTarget(event);
     if (!target) return;
     event.preventDefault();
@@ -436,6 +449,7 @@ export function start() {
     $('#disb').hidden = true;
     $('#savebar').hidden = true;
     setTab('gifts');
+    setDrawer(false);
     $('#app').hidden = true;
     $('#lock').hidden = false;
     $('#pw').focus();

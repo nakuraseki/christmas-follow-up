@@ -107,12 +107,17 @@ export class Session {
    * @returns {Promise<void>}
    */
   async change(mutator) {
+    const before = stableStringify(this.#data);
     mutator(this.#data);
+    // Une action qui ne change rien (déposer un cadeau là où il est, enregistrer une fiche inchangée…)
+    // n'est pas une modification : pas de compteur, pas d'enregistrement.
+    if (stableStringify(this.#data) === before) return false;
     if (this.canSync) this.#dirty += 1;
     else this.#onStatus('savedLocal');
     // Le compteur n'est écrit sur l'appareil qu'avec la copie chiffrée qui le contient (voir #persistLocal),
     // pour que les deux restent toujours cohérents, même si la page est fermée juste après.
     await this.#persistLocal();
+    return true;
   }
 
   /**

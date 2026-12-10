@@ -137,14 +137,13 @@ export function createGiftDialog({ getPeople, getParcels, getOrders, onSave, onS
      * @param {object} [options.gift] cadeau existant à modifier
      * @param {object} [options.draft] brouillon pré-rempli (copie d'un cadeau)
      * @param {number} [options.pid] personne pour un nouveau cadeau
-     * @param {number} [options.orderId] commande d'un nouveau cadeau (depuis l'onglet Commandes)
      * @param {boolean} options.discreet
      */
-    open({ gift = null, draft = null, pid = null, orderId = null, discreet: isDiscreet }) {
+    open({ gift = null, draft = null, pid = null, discreet: isDiscreet }) {
       currentGift = gift;
       currentId = gift ? gift.id : null;
       discreet = isDiscreet;
-      const source = gift ?? draft ?? { pid, status: STATUS.idea, orderId };
+      const source = gift ?? draft ?? { pid, status: STATUS.idea };
 
       fillSelect($('#f_pid'), getPeople().map((p) => ({ value: p.id, label: p.name })), source.pid);
       for (const field of GIFT_FIELDS) {

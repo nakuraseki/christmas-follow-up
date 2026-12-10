@@ -100,3 +100,11 @@ dialog :disabled{opacity:.5;font-style:italic}
 .mvlist{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .mvlist .btn{text-align:left}
 #feeline{display:block;margin-top:2px}
+
+/* Tiroir « Sans commande » */
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(400px,100vw);z-index:12;overflow:auto;padding:48px 14px 14px;background:var(--bg2);border-left:1px solid var(--gold);box-shadow:-8px 0 24px #0008}
+#drawer h3{font-family:Fraunces,Georgia,serif;color:var(--gold);margin:0}
+#drawer .ord.inbox{border:0;background:transparent;padding:6px 0}
+label.inline{display:flex;gap:8px;align-items:center;margin:6px 0}
+label.inline input{width:auto}
+@media(min-width:900px){#view_orders.drawer-open .orders{margin-right:420px}}

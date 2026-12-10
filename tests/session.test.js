@@ -279,3 +279,14 @@ test('compteur et copie locale restent cohérents : le compteur n’est écrit q
   assert.equal(env.local.readDirty(), 1);
   assert.equal((await decrypt(env.local.readBlob(), PASSWORD)).people.length, 1);
 });
+
+test('une modification qui ne change rien n’est pas comptée', async () => {
+  const session = await setup().open();
+  const changed = await session.change(() => {});
+  assert.equal(changed, false);
+  assert.equal(session.dirtyCount, 0);
+  assert.equal(await session.change((data) => { data.people.push({ id: 9, name: 'Z', budget: 0 }); }), true);
+  assert.equal(session.dirtyCount, 1);
+  assert.equal(await session.change((data) => { data.people[0].name = data.people[0].name; }), false);
+  assert.equal(session.dirtyCount, 1);
+});

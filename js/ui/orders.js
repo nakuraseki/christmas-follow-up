@@ -9,6 +9,7 @@
  * En mode discret : magasin, montants, noms de cadeaux et numéros de colis sont remplacés par des indications ;
  * le prénom de la personne et sa couleur restent visibles ; tout est en lecture seule.
  */
+import { STATUS } from '../config.js';
 import { ZONE } from '../domain/orders.js';
 import { isWrapped } from '../domain/status.js';
 import { isThemed, resolveTheme } from '../domain/theme.js';
@@ -35,10 +36,19 @@ function giftRow(gift, people, discreet) {
   </div>`;
 }
 
+/** Nom affiché d'un colis : celui qu'on lui a donné, sinon « Colis N ». */
+const parcelName = (parcel, index, discreet = false) => (parcel.label && !discreet ? parcel.label : `Colis ${index + 1}`);
+
+/** « UPS 1Z… » : transporteur et numéro, ou chaîne vide s'il n'y a rien à montrer. */
+function trackingText(parcel) {
+  const text = parcelTitle({ ...parcel, label: '' });
+  return text === parcelTitle({}) ? '' : text;
+}
+
 /** Un colis : une boîte en carton avec son étiquette (statut, suivi) et ses cadeaux. */
 function parcelBox({ parcel, gifts }, index, orderId, people, discreet) {
   const tracking = trackingUrl(parcel.carrier, parcel.number);
-  const detail = discreet ? '' : parcelTitle(parcel) === 'Colis sans numéro' ? '' : parcelTitle(parcel);
+  const detail = discreet ? '' : trackingText(parcel);
   const options = PARCEL_STATUSES.map(
     (s) => `<option value="${s.key}"${s.key === parcel.status ? ' selected' : ''}>${s.label}</option>`,
   ).join('');
@@ -50,7 +60,7 @@ function parcelBox({ parcel, gifts }, index, orderId, people, discreet) {
   return `<div class="zone parcel st-${parcel.status}" data-zone="${parcel.id}" data-order="${orderKey(orderId)}" data-parcel="${parcel.id}">
     <div class="zh">
       <span class="grip" title="Glisser le colis vers une autre commande"${discreet ? '' : ' draggable="true"'}>⠿</span>
-      <span class="plabel">${STATUS_ICON[parcel.status]} Colis ${index + 1}${detail ? ` <small>${escapeHtml(detail)}</small>` : ''}</span>${eta}
+      <span class="plabel">${STATUS_ICON[parcel.status]} ${escapeHtml(parcelName(parcel, index, discreet))}${detail ? ` <small>${escapeHtml(detail)}</small>` : ''}</span>${eta}
       <select data-act="ps" data-id="${parcel.id}" aria-label="Statut du colis"${dis}>${options}</select>
       ${link}<button class="ic" data-act="mk" data-id="${parcel.id}" title="Déplacer le colis vers…"${dis}>⇄</button>
       <button class="ic" data-act="ek" data-id="${parcel.id}" title="Modifier le colis"${dis}>✏️</button>
@@ -89,15 +99,13 @@ function orderCard(view, people, discreet) {
     ${newParcelZone(order.id)}
     <div class="row cardacts">
       <button class="btn alt" data-act="np" data-id="${order.id}"${dis}>+ Colis vide</button>
-      <button class="btn alt" data-act="ng" data-id="${order.id}"${dis}>+ Cadeau</button>
     </div>
   </section>`;
 }
 
-/** Carte « Sans commande » : tout ce qui n'est rangé nulle part. */
+/** Contenu du tiroir « Sans commande » : tout ce qui n'est rangé nulle part. */
 function inboxCard({ parcels, loose }, people, discreet) {
   return `<section class="ord inbox" data-order="null">
-    <div class="row"><h3>📥 Sans commande</h3><span class="meta">Glisse les cadeaux et colis vers une commande</span></div>
     ${parcels.map((zone, i) => parcelBox(zone, i, null, people, discreet)).join('')}
     ${looseZone(loose, null, '🎁 Cadeaux sans colis', people, discreet)}
     ${newParcelZone(null)}
@@ -109,10 +117,23 @@ function inboxCard({ parcels, loose }, people, discreet) {
  * @param {{orders: Array<ReturnType<import('../domain/orders.js').orderView>>,
  *          inbox: ReturnType<import('../domain/orders.js').unorderedView>}} views
  */
-export function ordersHtml({ orders, inbox }, { people, discreet }) {
-  const inboxHasContent = inbox.parcels.length > 0 || inbox.loose.length > 0;
-  if (!orders.length && !inboxHasContent) return '<div class="empty">Aucune commande. Crée-en une, puis range-y tes cadeaux et tes colis 📦</div>';
-  return [inboxHasContent || orders.length ? inboxCard(inbox, people, discreet) : '', ...orders.map((v) => orderCard(v, people, discreet))].join('');
+export function ordersHtml({ orders }, { people, discreet }) {
+  if (!orders.length) return '<div class="empty">Aucune commande. Crée-en une, puis range-y tes cadeaux et tes colis avec le tiroir « Sans commande » 📦</div>';
+  return orders.map((v) => orderCard(v, people, discreet)).join('');
+}
+
+/** Cadeaux sans commande ni colis, sans les idées ni les « à acheter » sauf si demandé. */
+export function visibleInbox(inbox, showIdeas) {
+  const hidden = [STATUS.idea, STATUS.toBuy];
+  return showIdeas ? inbox : { ...inbox, loose: inbox.loose.filter((g) => !hidden.includes(g.status)) };
+}
+
+/** Nombre de cadeaux affichés dans le tiroir. */
+export const inboxCount = (inbox) => inbox.loose.length + inbox.parcels.reduce((n, z) => n + z.gifts.length, 0);
+
+/** HTML du tiroir « Sans commande ». */
+export function drawerHtml(inbox, { people, discreet }) {
+  return inboxCard(inbox, people, discreet);
 }
 
 /**
@@ -126,7 +147,7 @@ export function giftMoveTargets(views, gift) {
     parcels.forEach(({ parcel }, i) => {
       targets.push({
         key: `${orderKey(orderId)}:${parcel.id}`,
-        label: `${prefix}📦 Colis ${i + 1}${parcel.number ? ` (${parcel.number})` : ''}`,
+        label: `${prefix}📦 ${parcelName(parcel, i)}${parcel.label && parcel.number ? ` (${parcel.number})` : ''}`,
         here: gift.parcelId === parcel.id,
       });
     });

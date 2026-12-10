@@ -105,7 +105,8 @@ Le serveur ne voit alors que des blocs chiffrés.
 - Les frais (livraison + autres) appartiennent à la commande : jamais dans le budget d'une personne, jamais répartis.
   Ils s'affichent dans la carte de la commande et, en une ligne, sous le budget du résumé.
 - L'onglet montre une carte par commande (ses colis, avec **tous** leurs cadeaux, plus « pas encore expédié »),
-  et une carte « Sans commande » qui contient les colis sans commande et tous les cadeaux sans commande ni colis.
+  et un tiroir « Sans commande » (bouton au-dessus des cartes) qui contient les colis sans commande et les cadeaux sans commande ni colis.
+  Les idées et les « à acheter » n'y apparaissent que si on coche la case ; dans les cartes, tout ce qu'on y a rangé reste visible.
 - Tout se range en glisser-déposer : un cadeau vers n'importe quelle zone, un colis (par sa poignée ⠿) vers n'importe quelle
   commande avec ses cadeaux. Sur mobile, les boutons ⇄ ouvrent « Déplacer vers… ». Fonctions : `moveGift()`, `moveParcel()`.
 - Dans cet onglet, le statut du colis fait foi : les cadeaux n'affichent pas le leur.
@@ -114,6 +115,7 @@ Le serveur ne voit alors que des blocs chiffrés.
   ses cadeaux dans la commande, « pas encore expédiés ».
 - La fiche d'un cadeau choisit d'abord la commande ; les colis proposés sont ceux de cette commande (`saveGiftLinks`).
 - En mode discret, l'onglet est en lecture seule.
+- Une action qui ne change rien (déposer un cadeau à son point d'origine…) n'est pas une modification : `session.change()` compare les données avant/après et ne compte rien si elles sont identiques.
 
 ## Le module colis est indépendant
 
