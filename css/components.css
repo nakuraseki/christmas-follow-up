@@ -34,7 +34,7 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:20px 16p
 .pill:hover{border-color:var(--gold)}
 .addg{background:transparent;border:1px dashed var(--gold);color:var(--gold);border-radius:10px;padding:8px}
 .ic{background:none;border:0;font-size:1.05rem;padding:2px 4px}
-.empty{text-align:center;text-wrap:balance;color:var(--mut);padding:40px 12px;grid-column:1/-1}
+.empty{max-width:480px;margin-inline:auto;text-align:center;text-wrap:balance;color:var(--mut);padding:40px 12px;grid-column:1/-1}
 dialog{background:var(--bg2);color:var(--txt);border:1px solid var(--gold);border-radius:16px;padding:18px;width:min(540px,94vw)}
 dialog::backdrop{background:#000a}
 dialog input,dialog select,dialog textarea{width:100%;background:#0b1d13;border:1px solid var(--line);border-radius:8px;padding:8px}
@@ -107,7 +107,8 @@ dialog :disabled{opacity:.5;font-style:italic}
 #drawer .ord.inbox{border:0;background:transparent;padding:6px 0}
 label.inline{display:flex;gap:8px;align-items:center;margin:6px 0}
 label.inline input{width:auto}
-@media(min-width:900px){#view_orders.drawer-open .orders{margin-right:420px}}
+/* On ne réserve la place du tiroir que s'il y a des cartes : le message « aucune commande » garde toute la largeur */
+@media(min-width:900px){#view_orders.drawer-open .orders:not(:has(>.empty)){margin-right:420px}}
 
 /* Téléphone : le tiroir devient un panneau en bas de l'écran, les commandes restent visibles au-dessus */
 @media(max-width:899px){
