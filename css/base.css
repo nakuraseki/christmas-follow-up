@@ -1,0 +1,22 @@
+/* Base : variables de couleur, réinitialisation, boutons et champs communs. */
+:root{--bg:#0e2519;--bg2:#143523;--card:#1a402b;--red:#c8372d;--gold:#e3b94c;--txt:#f6efe0;--mut:#a9bfae;--line:#2b5a3f}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#1d4a31,var(--bg));color:var(--txt);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+h1,h2{font-family:Fraunces,Georgia,serif;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.btn{background:var(--red);border:0;border-radius:10px;padding:9px 16px;font-weight:600}
+.btn.alt{background:transparent;border:1px solid var(--gold);color:var(--gold)}
+.btn:hover{filter:brightness(1.1)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.help{font-size:.82rem;color:var(--mut)}
+.link{background:none;border:0;color:var(--gold);text-decoration:underline;font-size:.9rem}
+button:disabled{opacity:.4;cursor:not-allowed}
+
+/* Champs de formulaire des fenêtres */
+label{display:block;font-size:.85rem;color:var(--mut);margin-top:8px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.acts .push{margin-right:auto}
+.align-right{text-align:right}

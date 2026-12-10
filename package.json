@@ -1,0 +1,12 @@
+{
+  "name": "suivi-noel",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Suivi de cadeaux et de colis de Noël, chiffré, hébergeable sur GitHub Pages.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test \"tests/**/*.test.js\"",
+    "serve": "python3 -m http.server 8080"
+  }
+}

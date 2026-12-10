@@ -1,0 +1,14 @@
+/* Effets : neige, confettis, papier cadeau des cadeaux emballés. */
+.snow{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.snow i{position:absolute;top:-20px;color:#fff;opacity:.7;animation:fall linear infinite}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+.col.themed h2,.col.themed .price,.col.themed .addg{color:var(--cfg)}
+.col.themed .addg{border-color:var(--cfg)}
+.col.themed .meta{color:var(--cfg);opacity:.75}
+.gift.wrap{position:relative;isolation:isolate}
+.gift.wrap::before{content:'';position:absolute;inset:0;border-radius:inherit;z-index:-1;opacity:.3;background-color:var(--pa)}
+.gift.pt0::before{background-image:repeating-linear-gradient(45deg,var(--pb) 0 5px,transparent 5px 10px)}
+.gift.pt1::before{background-image:radial-gradient(var(--pb) 22%,transparent 24%);background-size:12px 12px}
+.gift.pt2::before{background-image:repeating-linear-gradient(0deg,var(--pb) 0 3px,transparent 3px 9px),repeating-linear-gradient(90deg,var(--pb) 0 3px,transparent 3px 9px)}
+.gift.wrap::after{content:'🎀';position:absolute;right:8px;top:-10px;font-size:17px;pointer-events:none}
+.gift.wrap .name,.gift.wrap .price,.gift.wrap .meta{text-shadow:0 0 3px #000,0 1px 3px #000}
